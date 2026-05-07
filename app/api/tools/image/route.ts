@@ -1,0 +1,64 @@
+import { NextRequest, NextResponse } from "next/server";
+import { withX402 } from "x402-next";
+import { facilitator, NETWORK, OPERATOR_ADDRESS } from "@/lib/x402-config";
+
+const FAL_MODEL = "fal-ai/flux/schnell";
+
+async function handler(req: NextRequest): Promise<NextResponse> {
+  const { prompt } = (await req.json()) as { prompt?: string };
+  if (!prompt || prompt.length < 3) {
+    return NextResponse.json({ error: "Prompt is required." }, { status: 400 });
+  }
+
+  const falKey = process.env.FAL_KEY;
+  if (!falKey) {
+    return NextResponse.json(
+      { error: "FAL_KEY not configured on the server." },
+      { status: 500 },
+    );
+  }
+
+  const res = await fetch(`https://fal.run/${FAL_MODEL}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Key ${falKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      prompt,
+      image_size: "square_hd",
+      num_inference_steps: 4,
+      enable_safety_checker: true,
+    }),
+  });
+
+  if (!res.ok) {
+    const detail = await res.text();
+    return NextResponse.json(
+      { error: "Image provider failed.", detail },
+      { status: 502 },
+    );
+  }
+
+  const data = (await res.json()) as { images?: { url: string }[] };
+  const url = data.images?.[0]?.url;
+  if (!url) {
+    return NextResponse.json(
+      { error: "No image returned by provider." },
+      { status: 502 },
+    );
+  }
+
+  return NextResponse.json({ kind: "image", url, prompt });
+}
+
+export const POST = withX402(
+  handler,
+  OPERATOR_ADDRESS,
+  {
+    price: "$0.10",
+    network: NETWORK,
+    config: { description: "Generate an image from a prompt" },
+  },
+  facilitator,
+);
