@@ -26,5 +26,10 @@ export async function GET() {
       primaryCategory: "utility",
       tags: ["ai", "x402", "usdc", "payments", "micropayments"],
     },
+    "accountAssociation": {
+    "header": "eyJmaWQiOjkyNzgwNCwidHlwZSI6ImF1dGgiLCJrZXkiOiIweDhDRDBFYzJlY0Q4ZEIzYjdCRjE2NDg2NjcwZDA2QzhmYjk5NGFBMDYifQ",
+    "payload": "eyJkb21haW4iOiIifQ",
+    "signature": "W7fabkXUWSz1qmH7qj7A0kglqdeWqxxbzcIMO4Akc6smQYtJSEm1nX8yKn9mGP/vIHyw5CwaJcLwDIKPF6rcyBs="
+  }
   });
 }
