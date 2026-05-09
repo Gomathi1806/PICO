@@ -65,4 +65,7 @@ export const POST = withX402(
     description: "Generate an image from a prompt",
   },
   x402Server,
+  undefined,
+  undefined,
+  false,
 );

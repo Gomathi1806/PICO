@@ -70,4 +70,7 @@ export const POST = withX402(
     description: "Scrape a URL and summarize",
   },
   x402Server,
+  undefined,
+  undefined,
+  false,
 );

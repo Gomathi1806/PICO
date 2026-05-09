@@ -35,4 +35,7 @@ export const POST = withX402(
     description: "Ask a one-shot question, no subscription",
   },
   x402Server,
+  undefined, // paywallConfig
+  undefined, // paywall
+  false, // syncFacilitatorOnStart — skip boot-time round-trip; sync per-request
 );

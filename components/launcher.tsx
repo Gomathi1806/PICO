@@ -148,7 +148,7 @@ export function Launcher() {
       <header className="flex items-center justify-between">
         <PicoHero />
         <Badge variant="secondary" className="font-mono text-[10px]">
-          {process.env.NEXT_PUBLIC_X402_NETWORK ?? "base-sepolia"}
+          {(process.env.NEXT_PUBLIC_X402_NETWORK?.trim() || "base-sepolia").replace("eip155:8453", "base").replace("eip155:84532", "base-sepolia")}
         </Badge>
       </header>
 

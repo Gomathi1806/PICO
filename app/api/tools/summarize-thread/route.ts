@@ -97,4 +97,7 @@ export const POST = withX402(
     description: "Summarize a Farcaster cast thread",
   },
   x402Server,
+  undefined,
+  undefined,
+  false,
 );
