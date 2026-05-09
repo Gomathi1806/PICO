@@ -1,7 +1,7 @@
+import { withX402 } from "@x402/next";
 import { NextRequest, NextResponse } from "next/server";
-import { withX402 } from "x402-next";
 import { safeHandler } from "@/lib/safe-handler";
-import { facilitator, NETWORK, OPERATOR_ADDRESS } from "@/lib/x402-config";
+import { NETWORK, OPERATOR_ADDRESS, x402Server } from "@/lib/x402-config";
 
 const FAL_MODEL = "fal-ai/flux/schnell";
 
@@ -55,11 +55,14 @@ const handler = safeHandler("image", async (req: NextRequest): Promise<NextRespo
 
 export const POST = withX402(
   handler,
-  OPERATOR_ADDRESS,
   {
-    price: "$0.10",
-    network: NETWORK,
-    config: { description: "Generate an image from a prompt" },
+    accepts: {
+      scheme: "exact",
+      price: "$0.10",
+      network: NETWORK,
+      payTo: OPERATOR_ADDRESS,
+    },
+    description: "Generate an image from a prompt",
   },
-  facilitator,
+  x402Server,
 );

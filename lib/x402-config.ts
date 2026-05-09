@@ -1,25 +1,44 @@
 import { facilitator as cdpFacilitator } from "@coinbase/x402";
-import type { Network, withX402 } from "x402-next";
+import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
+import { ExactEvmScheme } from "@x402/evm/exact/server";
+
+/**
+ * v2 protocol uses CAIP-2 network identifiers, not v1's "base" / "base-sepolia".
+ * We accept either form in env vars and normalize here.
+ */
+const NETWORK_ALIAS: Record<string, "eip155:8453" | "eip155:84532"> = {
+  base: "eip155:8453",
+  "eip155:8453": "eip155:8453",
+  "base-sepolia": "eip155:84532",
+  "eip155:84532": "eip155:84532",
+};
+
+const rawNetwork = (process.env.X402_NETWORK?.trim() || "base-sepolia").toLowerCase();
+const network = NETWORK_ALIAS[rawNetwork] ?? "eip155:84532";
+
+export const NETWORK = network;
+export const IS_MAINNET = network === "eip155:8453";
 
 export const OPERATOR_ADDRESS = (process.env.OPERATOR_WALLET_ADDRESS?.trim() ||
   "0x0000000000000000000000000000000000000000") as `0x${string}`;
 
-// Trim the env value — `echo "base" | vercel env add` stores `"base\n"`,
-// which fails the runtime SupportedEVMNetworks check ("Unsupported network: base").
-export const NETWORK: Network =
-  ((process.env.X402_NETWORK?.trim() || "base-sepolia") as Network);
-
-// `@coinbase/x402` is built against x402 v2 types; `x402-next` v1 uses the v1
-// types. The runtime shape is compatible, so we re-type the facilitator to
-// what `withX402` expects.
-type WithX402Facilitator = Parameters<typeof withX402>[3];
+/**
+ * Pick the right facilitator for the network:
+ * - mainnet (eip155:8453) → Coinbase CDP (gas-sponsored USDC, requires CDP creds)
+ * - testnet (eip155:84532) → public x402.org facilitator (free, anonymous)
+ *
+ * Both speak v2 of the protocol now that we're on @x402/* v2 packages.
+ */
+const facilitatorClient = IS_MAINNET
+  ? new HTTPFacilitatorClient(cdpFacilitator)
+  : new HTTPFacilitatorClient({ url: "https://facilitator.x402.org" });
 
 /**
- * On mainnet (`base`) we use the Coinbase CDP facilitator, which gas-sponsors
- * USDC transfers — making sub-cent pricing economically viable. On testnet
- * (`base-sepolia`) we let x402-next default to the public x402.org facilitator.
+ * Server-side x402 resource server. Registered once at module load with the
+ * exact-EVM scheme so all routes share a single instance (saves the
+ * facilitator-sync round-trip per request).
  */
-export const facilitator: WithX402Facilitator =
-  NETWORK === "base"
-    ? (cdpFacilitator as unknown as WithX402Facilitator)
-    : undefined;
+export const x402Server = new x402ResourceServer(facilitatorClient).register(
+  network,
+  new ExactEvmScheme(),
+);

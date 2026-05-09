@@ -1,8 +1,8 @@
 import { generateText } from "ai";
+import { withX402 } from "@x402/next";
 import { NextRequest, NextResponse } from "next/server";
-import { withX402 } from "x402-next";
 import { safeHandler } from "@/lib/safe-handler";
-import { facilitator, NETWORK, OPERATOR_ADDRESS } from "@/lib/x402-config";
+import { NETWORK, OPERATOR_ADDRESS, x402Server } from "@/lib/x402-config";
 
 const handler = safeHandler("scrape", async (req: NextRequest): Promise<NextResponse> => {
   const { url } = (await req.json()) as { url?: string };
@@ -60,11 +60,14 @@ const handler = safeHandler("scrape", async (req: NextRequest): Promise<NextResp
 
 export const POST = withX402(
   handler,
-  OPERATOR_ADDRESS,
   {
-    price: "$0.05",
-    network: NETWORK,
-    config: { description: "Scrape a URL and summarize" },
+    accepts: {
+      scheme: "exact",
+      price: "$0.05",
+      network: NETWORK,
+      payTo: OPERATOR_ADDRESS,
+    },
+    description: "Scrape a URL and summarize",
   },
-  facilitator,
+  x402Server,
 );

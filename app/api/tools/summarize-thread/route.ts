@@ -1,8 +1,8 @@
 import { generateText } from "ai";
+import { withX402 } from "@x402/next";
 import { NextRequest, NextResponse } from "next/server";
-import { withX402 } from "x402-next";
 import { safeHandler } from "@/lib/safe-handler";
-import { facilitator, NETWORK, OPERATOR_ADDRESS } from "@/lib/x402-config";
+import { NETWORK, OPERATOR_ADDRESS, x402Server } from "@/lib/x402-config";
 
 type NeynarCast = {
   hash: string;
@@ -87,11 +87,14 @@ const handler = safeHandler("summarize-thread", async (req: NextRequest): Promis
 
 export const POST = withX402(
   handler,
-  OPERATOR_ADDRESS,
   {
-    price: "$0.05",
-    network: NETWORK,
-    config: { description: "Summarize a Farcaster cast thread" },
+    accepts: {
+      scheme: "exact",
+      price: "$0.05",
+      network: NETWORK,
+      payTo: OPERATOR_ADDRESS,
+    },
+    description: "Summarize a Farcaster cast thread",
   },
-  facilitator,
+  x402Server,
 );

@@ -1,15 +1,15 @@
 "use client";
 
 import { sdk } from "@farcaster/miniapp-sdk";
-import { createWalletClient, custom, type WalletClient } from "viem";
+import { x402Client } from "@x402/core/client";
+import { registerExactEvmScheme } from "@x402/evm/exact/client";
+import { wrapFetchWithPayment } from "@x402/fetch";
+import { createWalletClient, custom, publicActions, type WalletClient } from "viem";
 import { base, baseSepolia } from "viem/chains";
-import { wrapFetchWithPayment } from "x402-fetch";
 
-const NETWORK = (process.env.NEXT_PUBLIC_X402_NETWORK ?? "base-sepolia") as
-  | "base"
-  | "base-sepolia";
-
-const chain = NETWORK === "base" ? base : baseSepolia;
+const RAW_NETWORK = (process.env.NEXT_PUBLIC_X402_NETWORK ?? "base-sepolia").trim();
+const IS_MAINNET = RAW_NETWORK === "base" || RAW_NETWORK === "eip155:8453";
+const chain = IS_MAINNET ? base : baseSepolia;
 
 type FetchWithPay = ReturnType<typeof wrapFetchWithPayment>;
 
@@ -43,13 +43,39 @@ export async function getConnectedWallet(): Promise<ConnectedWallet> {
     transport: custom(provider),
   });
 
-  // Default max value: 0.50 USDC. Higher than any single tool charges, low
-  // enough that a malicious 402 from a typo URL can't drain the user.
-  const fetchWithPay = wrapFetchWithPayment(
-    fetch,
-    walletClient as unknown as Parameters<typeof wrapFetchWithPayment>[1],
-    BigInt(500_000),
-  );
+  // x402 v2's ClientEvmSigner expects address + signTypedData at the top
+  // level. Viem's WalletClient stores the address on `client.account` and
+  // requires an `account` arg on signTypedData, so compose a thin adapter.
+  const extended = walletClient.extend(publicActions);
+  const signer = {
+    address,
+    async signTypedData(msg: {
+      domain: Record<string, unknown>;
+      types: Record<string, unknown>;
+      primaryType: string;
+      message: Record<string, unknown>;
+    }) {
+      return extended.signTypedData({
+        ...msg,
+        account: address,
+      } as Parameters<typeof extended.signTypedData>[0]);
+    },
+    async readContract(args: {
+      address: `0x${string}`;
+      abi: readonly unknown[];
+      functionName: string;
+      args?: readonly unknown[];
+    }) {
+      return extended.readContract(
+        args as Parameters<typeof extended.readContract>[0],
+      );
+    },
+  };
+
+  const client = new x402Client();
+  registerExactEvmScheme(client, { signer });
+
+  const fetchWithPay = wrapFetchWithPayment(fetch, client);
 
   const next: ConnectedWallet = { address, walletClient, fetchWithPay };
   cached = next;
