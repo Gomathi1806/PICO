@@ -3,6 +3,8 @@
 import { sdk } from "@farcaster/miniapp-sdk";
 import { Image as ImageIcon, Link2, Loader2, MessageSquare, Wand2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { createPublicClient, formatUnits, http } from "viem";
+import { baseSepolia } from "viem/chains";
 import { PicoHero } from "@/components/pico-logo";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +18,11 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { getConnectedWallet } from "@/lib/farcaster-wallet";
 import { TOOLS, type Tool, type ToolId } from "@/lib/tools";
+
+// USDC on Base Sepolia
+const USDC_ADDRESS = "0x036CbD53842c5426634e7929541eC2318f3dCF7e" as const;
+const ERC20_ABI = [{ inputs: [{ name: "account", type: "address" }], name: "balanceOf", outputs: [{ type: "uint256" }], stateMutability: "view", type: "function" }] as const;
+const publicClient = createPublicClient({ chain: baseSepolia, transport: http() });
 
 const ICONS: Record<ToolId, React.ComponentType<{ className?: string }>> = {
   image: ImageIcon,
@@ -35,18 +42,34 @@ export function Launcher() {
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [hasFarcasterHost, setHasFarcasterHost] = useState<boolean | null>(null);
+  const [walletAddress, setWalletAddress] = useState<string | null>(null);
+  const [usdcBalance, setUsdcBalance] = useState<string | null>(null);
 
   useEffect(() => {
     sdk.actions.ready().catch(() => {});
-    // Detect whether we're inside a real Farcaster client. The SDK can return
-    // a stub provider in a regular browser tab — it exists but throws on real
-    // RPC calls. So we probe with eth_chainId (read-only, side-effect free).
     (async () => {
       try {
         const provider = await sdk.wallet.getEthereumProvider();
         if (!provider) return setHasFarcasterHost(false);
         await provider.request({ method: "eth_chainId" });
         setHasFarcasterHost(true);
+        // Get the actual signing wallet address and its USDC balance
+        const accounts = await provider.request({ method: "eth_requestAccounts" }) as string[];
+        const addr = accounts[0];
+        if (addr) {
+          setWalletAddress(addr);
+          try {
+            const bal = await publicClient.readContract({
+              address: USDC_ADDRESS,
+              abi: ERC20_ABI,
+              functionName: "balanceOf",
+              args: [addr as `0x${string}`],
+            });
+            setUsdcBalance(formatUnits(bal, 6));
+          } catch {
+            setUsdcBalance("?");
+          }
+        }
       } catch {
         setHasFarcasterHost(false);
       }
@@ -176,6 +199,35 @@ export function Launcher() {
           </AlertDescription>
         </Alert>
       )}
+
+      {walletAddress && (
+        <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-muted-foreground">Signing wallet</span>
+            <span className="font-mono truncate max-w-[180px]">{walletAddress}</span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-muted-foreground">USDC balance</span>
+            <span className={`font-mono font-medium ${parseFloat(usdcBalance ?? "0") < 0.1 ? "text-destructive" : "text-green-500"}`}>
+              {usdcBalance ?? "…"} USDC
+            </span>
+          </div>
+          {parseFloat(usdcBalance ?? "0") < 0.1 && (
+            <div className="pt-1 text-destructive">
+              ⚠ Not enough USDC.{" "}
+              <a
+                href={`https://faucet.circle.com/?address=${walletAddress}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline"
+              >
+                Get free testnet USDC →
+              </a>
+            </div>
+          )}
+        </div>
+      )}
+
 
       <Tabs value={activeId} onValueChange={(v) => setActiveId(v as ToolId)}>
         <TabsList className="grid w-full grid-cols-4">
