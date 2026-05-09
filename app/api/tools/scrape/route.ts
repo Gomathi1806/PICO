@@ -1,9 +1,10 @@
 import { generateText } from "ai";
 import { NextRequest, NextResponse } from "next/server";
 import { withX402 } from "x402-next";
+import { safeHandler } from "@/lib/safe-handler";
 import { facilitator, NETWORK, OPERATOR_ADDRESS } from "@/lib/x402-config";
 
-async function handler(req: NextRequest): Promise<NextResponse> {
+const handler = safeHandler("scrape", async (req: NextRequest): Promise<NextResponse> => {
   const { url } = (await req.json()) as { url?: string };
   if (!url || !/^https?:\/\//.test(url)) {
     return NextResponse.json({ error: "Valid URL required." }, { status: 400 });
@@ -55,7 +56,7 @@ async function handler(req: NextRequest): Promise<NextResponse> {
   });
 
   return NextResponse.json({ kind: "text", text, title, sourceUrl: url });
-}
+});
 
 export const POST = withX402(
   handler,

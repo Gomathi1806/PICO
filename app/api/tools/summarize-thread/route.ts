@@ -1,6 +1,7 @@
 import { generateText } from "ai";
 import { NextRequest, NextResponse } from "next/server";
 import { withX402 } from "x402-next";
+import { safeHandler } from "@/lib/safe-handler";
 import { facilitator, NETWORK, OPERATOR_ADDRESS } from "@/lib/x402-config";
 
 type NeynarCast = {
@@ -16,7 +17,7 @@ function parseHashFromInput(input: string): string | null {
   return match ? match[0] : null;
 }
 
-async function handler(req: NextRequest): Promise<NextResponse> {
+const handler = safeHandler("summarize-thread", async (req: NextRequest): Promise<NextResponse> => {
   const { castUrl } = (await req.json()) as { castUrl?: string };
   if (!castUrl) {
     return NextResponse.json(
@@ -82,7 +83,7 @@ async function handler(req: NextRequest): Promise<NextResponse> {
     text,
     sourceUrl: castUrl,
   });
-}
+});
 
 export const POST = withX402(
   handler,

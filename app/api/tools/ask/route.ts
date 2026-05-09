@@ -1,9 +1,10 @@
 import { generateText } from "ai";
 import { NextRequest, NextResponse } from "next/server";
 import { withX402 } from "x402-next";
+import { safeHandler } from "@/lib/safe-handler";
 import { facilitator, NETWORK, OPERATOR_ADDRESS } from "@/lib/x402-config";
 
-async function handler(req: NextRequest): Promise<NextResponse> {
+const handler = safeHandler("ask", async (req: NextRequest): Promise<NextResponse> => {
   const { question } = (await req.json()) as { question?: string };
   if (!question || question.length < 3) {
     return NextResponse.json(
@@ -20,7 +21,7 @@ async function handler(req: NextRequest): Promise<NextResponse> {
   });
 
   return NextResponse.json({ kind: "text", text, question });
-}
+});
 
 export const POST = withX402(
   handler,

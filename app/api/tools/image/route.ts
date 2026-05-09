@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withX402 } from "x402-next";
+import { safeHandler } from "@/lib/safe-handler";
 import { facilitator, NETWORK, OPERATOR_ADDRESS } from "@/lib/x402-config";
 
 const FAL_MODEL = "fal-ai/flux/schnell";
 
-async function handler(req: NextRequest): Promise<NextResponse> {
+const handler = safeHandler("image", async (req: NextRequest): Promise<NextResponse> => {
   const { prompt } = (await req.json()) as { prompt?: string };
   if (!prompt || prompt.length < 3) {
     return NextResponse.json({ error: "Prompt is required." }, { status: 400 });
@@ -50,7 +51,7 @@ async function handler(req: NextRequest): Promise<NextResponse> {
   }
 
   return NextResponse.json({ kind: "image", url, prompt });
-}
+});
 
 export const POST = withX402(
   handler,
