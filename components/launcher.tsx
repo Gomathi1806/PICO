@@ -101,9 +101,9 @@ export function Launcher() {
         });
       } catch (e) {
         console.error("[pico] x402 payment failed:", e);
-        throw new Error(
-          "Payment couldn't be signed. Open this Mini App inside Warpcast (or another Farcaster client) so the wallet is available.",
-        );
+        // Surface the real error (wallet rejection, signing error, etc.)
+        const reason = e instanceof Error ? e.message : String(e);
+        throw new Error(`Payment failed: ${reason}`);
       }
       if (!res.ok) {
         let message = `Request failed (${res.status}).`;
