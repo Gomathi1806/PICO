@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
+import { getAppUrl } from "@/lib/app-url";
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+const APP_URL = getAppUrl();
 
 export async function GET() {
   return NextResponse.json({
