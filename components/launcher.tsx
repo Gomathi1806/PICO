@@ -4,7 +4,7 @@ import { sdk } from "@farcaster/miniapp-sdk";
 import { Image as ImageIcon, Link2, Loader2, MessageSquare, Wand2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPublicClient, formatUnits, http } from "viem";
-import { baseSepolia } from "viem/chains";
+import { base, baseSepolia } from "viem/chains";
 import { PicoHero } from "@/components/pico-logo";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -19,10 +19,19 @@ import { Textarea } from "@/components/ui/textarea";
 import { getConnectedWallet } from "@/lib/farcaster-wallet";
 import { TOOLS, type Tool, type ToolId } from "@/lib/tools";
 
-// USDC on Base Sepolia
-const USDC_ADDRESS = "0x036CbD53842c5426634e7929541eC2318f3dCF7e" as const;
+// Network config — reads the same env var the server uses
+const _RAW = (process.env.NEXT_PUBLIC_X402_NETWORK ?? "base-sepolia").trim();
+const IS_MAINNET_CLIENT = _RAW === "base" || _RAW === "eip155:8453";
+const clientChain = IS_MAINNET_CLIENT ? base : baseSepolia;
+
+// USDC contract addresses
+const USDC_ADDRESS = (IS_MAINNET_CLIENT
+  ? "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"  // Base mainnet
+  : "0x036CbD53842c5426634e7929541eC2318f3dCF7e"  // Base Sepolia
+) as `0x${string}`;
+
 const ERC20_ABI = [{ inputs: [{ name: "account", type: "address" }], name: "balanceOf", outputs: [{ type: "uint256" }], stateMutability: "view", type: "function" }] as const;
-const publicClient = createPublicClient({ chain: baseSepolia, transport: http() });
+const publicClient = createPublicClient({ chain: clientChain, transport: http() });
 
 const ICONS: Record<ToolId, React.ComponentType<{ className?: string }>> = {
   image: ImageIcon,
@@ -215,14 +224,18 @@ export function Launcher() {
           {parseFloat(usdcBalance ?? "0") < 0.1 && (
             <div className="pt-1 text-destructive">
               ⚠ Not enough USDC.{" "}
-              <a
-                href={`https://faucet.circle.com/?address=${walletAddress}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline"
-              >
-                Get free testnet USDC →
-              </a>
+              {IS_MAINNET_CLIENT ? (
+                <span>Send USDC on Base mainnet to this address to use pico.</span>
+              ) : (
+                <a
+                  href={`https://faucet.circle.com/?address=${walletAddress}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline"
+                >
+                  Get free testnet USDC →
+                </a>
+              )}
             </div>
           )}
         </div>
