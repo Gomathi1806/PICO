@@ -33,7 +33,7 @@ export async function GET() {
     subtitle: "Pay-per-use AI",
     description:
       "Pennies of AI for Farcaster — image gen, scrape, ask, summarize. Each call is a few cents of USDC, settled inline over the x402 protocol.",
-    tagline: "Pennies of AI, settled inline.",
+    tagline: "Pennies of AI, settled inline",
 
     // Discovery
     primaryCategory: "utility",
@@ -47,10 +47,10 @@ export async function GET() {
     splashBackgroundColor: "#0a0a0a",
     screenshotUrls: [`${APP_URL}/screenshot.png`],
 
-    // Open Graph
-    ogTitle: "pico — pennies of AI, settled inline",
-    ogDescription:
-      "Pay-per-use AI for Farcaster: image, scrape, ask, summarize. A few cents of USDC per call over x402.",
+    // Open Graph — Farcaster caps ogTitle at 30 chars and ogDescription
+    // around 100 chars, so keep these tight.
+    ogTitle: "pico — pennies of AI",
+    ogDescription: "Pay-per-use AI for Farcaster, settled in USDC over x402.",
     ogImageUrl: `${APP_URL}/og.png`,
 
     // Behavior
