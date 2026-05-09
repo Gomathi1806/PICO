@@ -1,10 +1,11 @@
-import { generateText } from "ai";
+import { generateText, gateway } from "ai";
 import { withX402 } from "@x402/next";
 import { NextRequest, NextResponse } from "next/server";
 import { safeHandler } from "@/lib/safe-handler";
-import { NETWORK, OPERATOR_ADDRESS, x402Server } from "@/lib/x402-config";
+import { NETWORK, OPERATOR_ADDRESS, x402Server, ensureX402Ready } from "@/lib/x402-config";
 
 const handler = safeHandler("scrape", async (req: NextRequest): Promise<NextResponse> => {
+  await ensureX402Ready();
   const { url } = (await req.json()) as { url?: string };
   if (!url || !/^https?:\/\//.test(url)) {
     return NextResponse.json({ error: "Valid URL required." }, { status: 400 });
@@ -49,7 +50,7 @@ const handler = safeHandler("scrape", async (req: NextRequest): Promise<NextResp
 
   const trimmed = markdown.slice(0, 12000);
   const { text } = await generateText({
-    model: "anthropic/claude-haiku-4.5",
+    model: gateway("anthropic/claude-haiku-4.5"),
     system:
       "You summarize web pages for a Farcaster user. Output 3 tight bullets, plain text, no preamble.",
     prompt: `Title: ${title}\n\nContent:\n${trimmed}`,
@@ -72,5 +73,5 @@ export const POST = withX402(
   x402Server,
   undefined,
   undefined,
-  false,
+  true, // sync facilitator on first request
 );

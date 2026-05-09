@@ -1,10 +1,11 @@
-import { generateText } from "ai";
+import { generateText, gateway } from "ai";
 import { withX402 } from "@x402/next";
 import { NextRequest, NextResponse } from "next/server";
 import { safeHandler } from "@/lib/safe-handler";
-import { NETWORK, OPERATOR_ADDRESS, x402Server } from "@/lib/x402-config";
+import { NETWORK, OPERATOR_ADDRESS, x402Server, ensureX402Ready } from "@/lib/x402-config";
 
 const handler = safeHandler("ask", async (req: NextRequest): Promise<NextResponse> => {
+  await ensureX402Ready();
   const { question } = (await req.json()) as { question?: string };
   if (!question || question.length < 3) {
     return NextResponse.json(
@@ -14,7 +15,7 @@ const handler = safeHandler("ask", async (req: NextRequest): Promise<NextRespons
   }
 
   const { text } = await generateText({
-    model: "anthropic/claude-haiku-4.5",
+    model: gateway("anthropic/claude-haiku-4.5"),
     system:
       "You answer one question for a Farcaster user. Be direct, concrete, and under 60 words. No preamble, no caveats unless they're load-bearing.",
     prompt: question,
@@ -37,5 +38,5 @@ export const POST = withX402(
   x402Server,
   undefined, // paywallConfig
   undefined, // paywall
-  false, // syncFacilitatorOnStart — skip boot-time round-trip; sync per-request
+  true, // sync facilitator on first request
 );

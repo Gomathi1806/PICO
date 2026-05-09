@@ -24,21 +24,22 @@ export const OPERATOR_ADDRESS = (process.env.OPERATOR_WALLET_ADDRESS?.trim() ||
 
 /**
  * Pick the right facilitator for the network:
- * - mainnet (eip155:8453) → Coinbase CDP (gas-sponsored USDC, requires CDP creds)
- * - testnet (eip155:84532) → public x402.org facilitator (free, anonymous)
- *
- * Both speak v2 of the protocol now that we're on @x402/* v2 packages.
+ * - mainnet (eip155:8453)  → Coinbase CDP (requires CDP_API_KEY_ID + CDP_API_KEY_SECRET)
+ * - testnet (eip155:84532) → public https://x402.org/facilitator (no credentials needed)
  */
 const facilitatorClient = IS_MAINNET
   ? new HTTPFacilitatorClient(cdpFacilitator)
-  : new HTTPFacilitatorClient({ url: "https://facilitator.x402.org" });
+  : new HTTPFacilitatorClient({ url: "https://x402.org/facilitator" });
 
 /**
- * Server-side x402 resource server. Registered once at module load with the
- * exact-EVM scheme so all routes share a single instance (saves the
- * facilitator-sync round-trip per request).
+ * Shared x402 resource server.
+ * withX402 calls initialize() on the first request (syncFacilitatorOnStart
+ * defaults to true) — this fetches supported payment kinds from the facilitator.
  */
 export const x402Server = new x402ResourceServer(facilitatorClient).register(
   network,
   new ExactEvmScheme(),
 );
+
+/** No-op shim kept for compatibility with route imports. */
+export async function ensureX402Ready() {}

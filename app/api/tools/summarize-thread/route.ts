@@ -1,8 +1,8 @@
-import { generateText } from "ai";
+import { generateText, gateway } from "ai";
 import { withX402 } from "@x402/next";
 import { NextRequest, NextResponse } from "next/server";
 import { safeHandler } from "@/lib/safe-handler";
-import { NETWORK, OPERATOR_ADDRESS, x402Server } from "@/lib/x402-config";
+import { NETWORK, OPERATOR_ADDRESS, x402Server, ensureX402Ready } from "@/lib/x402-config";
 
 type NeynarCast = {
   hash: string;
@@ -18,6 +18,7 @@ function parseHashFromInput(input: string): string | null {
 }
 
 const handler = safeHandler("summarize-thread", async (req: NextRequest): Promise<NextResponse> => {
+  await ensureX402Ready();
   const { castUrl } = (await req.json()) as { castUrl?: string };
   if (!castUrl) {
     return NextResponse.json(
@@ -72,7 +73,7 @@ const handler = safeHandler("summarize-thread", async (req: NextRequest): Promis
   const transcript = flatten(root).join("\n").slice(0, 12000);
 
   const { text } = await generateText({
-    model: "anthropic/claude-haiku-4.5",
+    model: gateway("anthropic/claude-haiku-4.5"),
     system:
       "Summarize a Farcaster thread for someone catching up. Output: one sentence on the topic, then 3 bullets on the key points or disagreements. Plain text, no preamble.",
     prompt: transcript,
@@ -99,5 +100,5 @@ export const POST = withX402(
   x402Server,
   undefined,
   undefined,
-  false,
+  true, // sync facilitator on first request
 );
