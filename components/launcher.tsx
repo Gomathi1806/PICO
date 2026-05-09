@@ -109,10 +109,24 @@ export function Launcher() {
         let message = `Request failed (${res.status}).`;
         try {
           const data = await res.clone().json();
-          if (data && typeof data.error === "string") message = data.error;
+          // x402 payment-error body has { error, invalidReason }
+          if (data?.invalidReason) {
+            message = `Payment rejected: ${data.invalidReason}`;
+          } else if (data?.error && typeof data.error === "string") {
+            message = data.error;
+          } else if (res.status === 402) {
+            // Try payment-required header for more detail
+            const hdr = res.headers.get("payment-required");
+            if (hdr) {
+              try {
+                const decoded = JSON.parse(atob(hdr));
+                message = `Payment required — ${decoded?.error ?? "unpaid"}`;
+              } catch { /* ignore */ }
+            }
+          }
         } catch {
           const text = await res.text().catch(() => "");
-          if (text) message = text;
+          if (text) message = text.slice(0, 200);
         }
         throw new Error(message);
       }
