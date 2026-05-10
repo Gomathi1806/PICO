@@ -4,7 +4,7 @@ import { safeHandler } from "@/lib/safe-handler";
 import { NETWORK, OPERATOR_ADDRESS, x402Server, ensureX402Ready } from "@/lib/x402-config";
 
 // Hugging Face Inference API — Open Source Stable Diffusion XL
-const HF_MODEL = "stabilityai/stable-diffusion-xl-base-1.0";
+const HF_MODEL = "stabilityai/stable-diffusion-2-1";
 
 const handler = safeHandler("image", async (req: NextRequest): Promise<NextResponse> => {
   await ensureX402Ready();
@@ -27,7 +27,10 @@ const handler = safeHandler("image", async (req: NextRequest): Promise<NextRespo
       Authorization: `Bearer ${hfToken}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ inputs: prompt }),
+    body: JSON.stringify({ 
+      inputs: prompt,
+      options: { wait_for_model: true }
+    }),
   });
 
   if (!res.ok) {
