@@ -3,8 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { safeHandler } from "@/lib/safe-handler";
 import { NETWORK, OPERATOR_ADDRESS, x402Server, ensureX402Ready } from "@/lib/x402-config";
 
-// Hugging Face Inference API — Open Source Stable Diffusion XL
-const HF_MODEL = "stabilityai/stable-diffusion-2-1";
+// Pollinations.ai — Community-run Open Source models (using Flux)
+const POLLINATIONS_BASE = "https://image.pollinations.ai/prompt";
 
 const handler = safeHandler("image", async (req: NextRequest): Promise<NextResponse> => {
   await ensureX402Ready();
@@ -13,40 +13,21 @@ const handler = safeHandler("image", async (req: NextRequest): Promise<NextRespo
     return NextResponse.json({ error: "Prompt is required." }, { status: 400 });
   }
 
-  const hfToken = process.env.HUGGING_FACE_API_KEY;
-  if (!hfToken) {
-    return NextResponse.json(
-      { error: "HUGGING_FACE_API_KEY not configured on the server." },
-      { status: 500 },
-    );
-  }
+  // Use the 'flux' model — the highest quality open model available.
+  // nologo=true removes the watermark.
+  const encoded = encodeURIComponent(prompt);
+  const imageUrl = `${POLLINATIONS_BASE}/${encoded}?width=1024&height=1024&model=flux&nologo=true&enhance=true`;
 
-  const res = await fetch(`https://api-inference.huggingface.co/models/${HF_MODEL}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${hfToken}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ 
-      inputs: prompt,
-      options: { wait_for_model: true }
-    }),
-  });
-
-  if (!res.ok) {
-    const detail = await res.text();
+  // Verify the image is reachable
+  const check = await fetch(imageUrl, { method: "HEAD" });
+  if (!check.ok) {
     return NextResponse.json(
-      { error: "Image provider failed (Hugging Face).", detail },
+      { error: "Image provider failed.", detail: `HTTP ${check.status}` },
       { status: 502 },
     );
   }
 
-  // Hugging Face returns the image as binary data
-  const buffer = await res.arrayBuffer();
-  const base64 = Buffer.from(buffer).toString("base64");
-  const dataUrl = `data:image/png;base64,${base64}`;
-
-  return NextResponse.json({ kind: "image", url: dataUrl, prompt });
+  return NextResponse.json({ kind: "image", url: imageUrl, prompt });
 });
 
 export const POST = withX402(
