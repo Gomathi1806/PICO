@@ -3,9 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { safeHandler } from "@/lib/safe-handler";
 import { NETWORK, OPERATOR_ADDRESS, x402Server, ensureX402Ready } from "@/lib/x402-config";
 
-// Pollinations.ai — completely free, no API key required
-// Docs: https://image.pollinations.ai
-const POLLINATIONS_BASE = "https://image.pollinations.ai/prompt";
+// fal.ai — flux/schnell
+const FAL_MODEL = "fal-ai/flux/schnell";
 
 const handler = safeHandler("image", async (req: NextRequest): Promise<NextResponse> => {
   await ensureX402Ready();
@@ -14,20 +13,46 @@ const handler = safeHandler("image", async (req: NextRequest): Promise<NextRespo
     return NextResponse.json({ error: "Prompt is required." }, { status: 400 });
   }
 
-  // Pollinations returns the image directly at a URL — no POST needed, just GET
-  const encoded = encodeURIComponent(prompt);
-  const imageUrl = `${POLLINATIONS_BASE}/${encoded}?width=1024&height=1024&model=flux&nologo=true&enhance=true`;
-
-  // Verify the image is reachable
-  const check = await fetch(imageUrl, { method: "HEAD" });
-  if (!check.ok) {
+  const falKey = process.env.FAL_KEY;
+  if (!falKey) {
     return NextResponse.json(
-      { error: "Image provider failed.", detail: `HTTP ${check.status}` },
+      { error: "FAL_KEY not configured on the server." },
+      { status: 500 },
+    );
+  }
+
+  const res = await fetch(`https://fal.run/${FAL_MODEL}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Key ${falKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      prompt,
+      image_size: "square_hd",
+      num_inference_steps: 4,
+      enable_safety_checker: true,
+    }),
+  });
+
+  if (!res.ok) {
+    const detail = await res.text();
+    return NextResponse.json(
+      { error: "Image provider failed.", detail },
       { status: 502 },
     );
   }
 
-  return NextResponse.json({ kind: "image", url: imageUrl, prompt });
+  const data = (await res.json()) as { images?: { url: string }[] };
+  const url = data.images?.[0]?.url;
+  if (!url) {
+    return NextResponse.json(
+      { error: "No image returned by provider." },
+      { status: 502 },
+    );
+  }
+
+  return NextResponse.json({ kind: "image", url, prompt });
 });
 
 export const POST = withX402(

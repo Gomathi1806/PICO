@@ -49,6 +49,12 @@ const handler = safeHandler("summarize-thread", async (req: NextRequest): Promis
 
   if (!convo.ok) {
     const detail = await convo.text();
+    if (convo.status === 404) {
+      return NextResponse.json(
+        { error: "Cast not found. Please check the hash or URL.", detail },
+        { status: 404 },
+      );
+    }
     return NextResponse.json(
       { error: "Neynar lookup failed.", detail },
       { status: 502 },
