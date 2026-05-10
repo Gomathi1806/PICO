@@ -1,5 +1,5 @@
 import { generateText } from "ai";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { createGroq } from "@ai-sdk/groq";
 import { withX402 } from "@x402/next";
 import { NextRequest, NextResponse } from "next/server";
 import { safeHandler } from "@/lib/safe-handler";
@@ -15,9 +15,9 @@ const handler = safeHandler("ask", async (req: NextRequest): Promise<NextRespons
     );
   }
 
-  const google = createGoogleGenerativeAI({ apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY });
+  const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
   const { text } = await generateText({
-    model: google("gemini-1.5-flash"),
+    model: groq("llama-3.1-8b-instant"),
     system:
       "You answer one question for a Farcaster user. Be direct, concrete, and under 60 words. No preamble, no caveats unless they're load-bearing.",
     prompt: question,

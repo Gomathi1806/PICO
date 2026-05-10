@@ -1,5 +1,5 @@
 import { generateText } from "ai";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { createGroq } from "@ai-sdk/groq";
 import { withX402 } from "@x402/next";
 import { NextRequest, NextResponse } from "next/server";
 import { safeHandler } from "@/lib/safe-handler";
@@ -73,9 +73,9 @@ const handler = safeHandler("summarize-thread", async (req: NextRequest): Promis
 
   const transcript = flatten(root).join("\n").slice(0, 12000);
 
-  const google = createGoogleGenerativeAI({ apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY });
+  const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
   const { text } = await generateText({
-    model: google("gemini-1.5-flash"),
+    model: groq("llama-3.1-8b-instant"),
     system:
       "Summarize a Farcaster thread for someone catching up. Output: one sentence on the topic, then 3 bullets on the key points or disagreements. Plain text, no preamble.",
     prompt: transcript,
