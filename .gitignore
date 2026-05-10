@@ -33,6 +33,10 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# private notes / chat logs (contain API keys – never commit)
+note.md
+promptchat.md
+
 # vercel
 .vercel
 

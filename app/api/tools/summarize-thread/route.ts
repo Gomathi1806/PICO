@@ -1,4 +1,5 @@
-import { generateText, gateway } from "ai";
+import { generateText } from "ai";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { withX402 } from "@x402/next";
 import { NextRequest, NextResponse } from "next/server";
 import { safeHandler } from "@/lib/safe-handler";
@@ -72,8 +73,9 @@ const handler = safeHandler("summarize-thread", async (req: NextRequest): Promis
 
   const transcript = flatten(root).join("\n").slice(0, 12000);
 
+  const google = createGoogleGenerativeAI({ apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY });
   const { text } = await generateText({
-    model: gateway("anthropic/claude-haiku-4.5"),
+    model: google("gemini-2.0-flash"),
     system:
       "Summarize a Farcaster thread for someone catching up. Output: one sentence on the topic, then 3 bullets on the key points or disagreements. Plain text, no preamble.",
     prompt: transcript,

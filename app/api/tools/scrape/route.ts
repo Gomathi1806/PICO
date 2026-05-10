@@ -1,4 +1,5 @@
-import { generateText, gateway } from "ai";
+import { generateText } from "ai";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { withX402 } from "@x402/next";
 import { NextRequest, NextResponse } from "next/server";
 import { safeHandler } from "@/lib/safe-handler";
@@ -49,8 +50,9 @@ const handler = safeHandler("scrape", async (req: NextRequest): Promise<NextResp
   }
 
   const trimmed = markdown.slice(0, 12000);
+  const google = createGoogleGenerativeAI({ apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY });
   const { text } = await generateText({
-    model: gateway("anthropic/claude-haiku-4.5"),
+    model: google("gemini-2.0-flash"),
     system:
       "You summarize web pages for a Farcaster user. Output 3 tight bullets, plain text, no preamble.",
     prompt: `Title: ${title}\n\nContent:\n${trimmed}`,
