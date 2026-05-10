@@ -13,6 +13,7 @@ specifiers:
   '@ai-sdk/react': ^3.0.177
   '@coinbase/x402': ^2.1.0
   '@farcaster/miniapp-sdk': ^0.3.0
+  '@huggingface/inference': ^4.13.15
   '@next/swc-darwin-arm64': 16.2.5
   '@tailwindcss/oxide-darwin-arm64': 4.2.4
   '@tailwindcss/postcss': ^4
@@ -47,6 +48,7 @@ dependencies:
   '@ai-sdk/react': 3.0.177_react@19.2.4
   '@coinbase/x402': 2.1.0_typescript@5.9.3
   '@farcaster/miniapp-sdk': 0.3.0_typescript@5.9.3
+  '@huggingface/inference': 4.13.15
   '@x402/core': 2.11.0
   '@x402/evm': 2.11.0_typescript@5.9.3
   '@x402/fetch': 2.11.0_typescript@5.9.3
@@ -617,6 +619,23 @@ packages:
       hono: ^4
     dependencies:
       hono: 4.12.18
+    dev: false
+
+  /@huggingface/inference/4.13.15:
+    resolution: {integrity: sha512-V7B13KFDVhYkQqgx8vpMcmtEG+PoePlh65IUvpphTTItHAq6zRLcsS4torh1QavUaT+6nEwho4wFXzBQNGBwKQ==}
+    engines: {node: '>=18'}
+    dependencies:
+      '@huggingface/jinja': 0.5.9
+      '@huggingface/tasks': 0.19.90
+    dev: false
+
+  /@huggingface/jinja/0.5.9:
+    resolution: {integrity: sha512-uWTG+l3VJRsl7EXxYizuL3P+cCPoc3cRqbWWRcQN0FhejRfbdq0RNhCmbY/YDtnTcz9icdLYuLDjsnz4d8JMuw==}
+    engines: {node: '>=18'}
+    dev: false
+
+  /@huggingface/tasks/0.19.90:
+    resolution: {integrity: sha512-nfV9luJbvwGQ/5oKXkKhCV9h4X7mwh1YaGG3ORd6UMLDSwr1OFSSatcBX0O9OtBtmNK19aGSjbLFqqgcIR6+IA==}
     dev: false
 
   /@img/colour/1.1.0:

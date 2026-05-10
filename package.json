@@ -15,6 +15,7 @@
     "@ai-sdk/react": "^3.0.177",
     "@coinbase/x402": "^2.1.0",
     "@farcaster/miniapp-sdk": "^0.3.0",
+    "@huggingface/inference": "^4.13.15",
     "@x402/core": "^2.11.0",
     "@x402/evm": "^2.11.0",
     "@x402/fetch": "^2.11.0",

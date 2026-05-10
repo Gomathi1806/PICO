@@ -3,8 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { safeHandler } from "@/lib/safe-handler";
 import { NETWORK, OPERATOR_ADDRESS, x402Server, ensureX402Ready } from "@/lib/x402-config";
 
-// Pollinations.ai — Community-run Open Source models (using Flux)
-const POLLINATIONS_BASE = "https://image.pollinations.ai/prompt";
+import { HfInference } from "@huggingface/inference";
+
+// Hugging Face Inference API — Open Source Stable Diffusion
+const HF_MODEL = "stabilityai/stable-diffusion-2-1";
 
 const handler = safeHandler("image", async (req: NextRequest): Promise<NextResponse> => {
   await ensureX402Ready();
@@ -13,21 +15,40 @@ const handler = safeHandler("image", async (req: NextRequest): Promise<NextRespo
     return NextResponse.json({ error: "Prompt is required." }, { status: 400 });
   }
 
-  // Use the 'flux' model — the highest quality open model available.
-  // nologo=true removes the watermark.
-  const encoded = encodeURIComponent(prompt);
-  const imageUrl = `${POLLINATIONS_BASE}/${encoded}?width=1024&height=1024&model=flux&nologo=true&enhance=true`;
-
-  // Verify the image is reachable
-  const check = await fetch(imageUrl, { method: "HEAD" });
-  if (!check.ok) {
+  const hfToken = process.env.HUGGING_FACE_API_KEY;
+  if (!hfToken) {
     return NextResponse.json(
-      { error: "Image provider failed.", detail: `HTTP ${check.status}` },
-      { status: 502 },
+      { error: "HUGGING_FACE_API_KEY not configured on the server." },
+      { status: 500 },
     );
   }
 
-  return NextResponse.json({ kind: "image", url: imageUrl, prompt });
+  const hf = new HfInference(hfToken);
+
+  try {
+    const response = await hf.textToImage({
+      model: HF_MODEL,
+      inputs: prompt,
+      parameters: {
+        negative_prompt: "blurry, low quality, distorted",
+        // @ts-ignore - The SDK types might not match the latest API options
+        wait_for_model: true,
+      },
+    });
+
+    // The SDK returns a Blob (or similar). Convert to Buffer then to Base64.
+    const buffer = Buffer.from(await (response as any).arrayBuffer());
+    const base64 = buffer.toString("base64");
+    const dataUrl = `data:image/png;base64,${base64}`;
+
+    return NextResponse.json({ kind: "image", url: dataUrl, prompt });
+  } catch (err: any) {
+    console.error("Hugging Face error:", err);
+    return NextResponse.json(
+      { error: "Image provider failed (Hugging Face).", detail: err.message },
+      { status: 502 },
+    );
+  }
 });
 
 export const POST = withX402(
