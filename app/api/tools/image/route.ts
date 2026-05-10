@@ -43,26 +43,29 @@ const handler = safeHandler(
       );
     }
 
-    try {
-      // Use the 'flux' model — the highest quality open model available.
-      // nologo=true removes the watermark.
-      const encoded = encodeURIComponent(clampText(prompt));
-      const imageUrl = `https://image.pollinations.ai/prompt/${encoded}?width=1024&height=1024&model=flux&nologo=true&enhance=true`;
+  // Use the 'flux' model — the highest quality open model available.
+  const encoded = encodeURIComponent(clampText(prompt));
+  const imageUrl = `https://image.pollinations.ai/prompt/${encoded}?width=1024&height=1024&model=flux&nologo=true&enhance=true`;
 
-      // Verify the image is reachable
-      const check = await fetch(imageUrl, { method: "HEAD" });
-      if (!check.ok) {
-        throw new Error(`HTTP ${check.status}`);
-      }
+  try {
+    const res = await fetch(imageUrl);
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
 
-      return NextResponse.json({ kind: "image", url: imageUrl, prompt });
-    } catch (err) {
-      const detail = err instanceof Error ? err.message : "Unknown error.";
-      console.error("[pico] Pollinations error:", err);
-      return NextResponse.json(
-        { error: "Image provider failed.", detail },
-        { status: 502 },
-      );
+    // Convert binary image to Base64 to embed it directly in the response
+    const buffer = await res.arrayBuffer();
+    const base64 = Buffer.from(buffer).toString("base64");
+    const dataUrl = `data:image/png;base64,${base64}`;
+
+    return NextResponse.json({ kind: "image", url: dataUrl, prompt });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : "Unknown error.";
+    console.error("[pico] Image fetch error:", err);
+    return NextResponse.json(
+      { error: "Image provider failed.", detail },
+      { status: 502 },
+    );
     }
   },
 );
