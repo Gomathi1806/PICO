@@ -52,7 +52,7 @@ const handler = safeHandler("scrape", async (req: NextRequest): Promise<NextResp
   const trimmed = markdown.slice(0, 12000);
   const google = createGoogleGenerativeAI({ apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY });
   const { text } = await generateText({
-    model: google("gemini-2.0-flash"),
+    model: google("gemini-1.5-flash"),
     system:
       "You summarize web pages for a Farcaster user. Output 3 tight bullets, plain text, no preamble.",
     prompt: `Title: ${title}\n\nContent:\n${trimmed}`,

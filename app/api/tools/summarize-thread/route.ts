@@ -75,7 +75,7 @@ const handler = safeHandler("summarize-thread", async (req: NextRequest): Promis
 
   const google = createGoogleGenerativeAI({ apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY });
   const { text } = await generateText({
-    model: google("gemini-2.0-flash"),
+    model: google("gemini-1.5-flash"),
     system:
       "Summarize a Farcaster thread for someone catching up. Output: one sentence on the topic, then 3 bullets on the key points or disagreements. Plain text, no preamble.",
     prompt: transcript,
