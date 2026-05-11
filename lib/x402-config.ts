@@ -41,5 +41,19 @@ export const x402Server = new x402ResourceServer(facilitatorClient).register(
   new ExactEvmScheme(),
 );
 
-/** No-op shim kept for compatibility with route imports. */
-export async function ensureX402Ready() {}
+/** 
+ * Ensures the x402 server is initialized and throws a clear error
+ * if CDP credentials are required but missing or invalid.
+ */
+export async function ensureX402Ready() {
+  if (IS_MAINNET) {
+    const id = process.env.CDP_API_KEY_ID;
+    const secret = process.env.CDP_API_KEY_SECRET;
+    if (!id || !secret) {
+      throw new Error("Missing CDP_API_KEY_ID or CDP_API_KEY_SECRET for Base mainnet. Please configure these in Vercel.");
+    }
+    if (!secret.includes("BEGIN EC PRIVATE KEY")) {
+      throw new Error("CDP_API_KEY_SECRET is invalid. It must be the full multi-line PEM string including 'BEGIN EC PRIVATE KEY'. Check your Vercel environment variables.");
+    }
+  }
+}
