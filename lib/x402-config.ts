@@ -77,9 +77,11 @@ export async function ensureX402Ready() {
       await x402Server.initialize();
       isInitialized = true;
       console.log("[pico] x402Server initialization successful.");
-    } catch (error) {
+    } catch (error: any) {
       console.error("[pico] Failed to initialize x402Server:", error);
-      throw error;
+      // Construct a very detailed error message for the user
+      const detail = error.message || JSON.stringify(error);
+      throw new Error(`Facilitator initialization failed: ${detail}. Check your CDP_API_KEY_ID and SECRET in Vercel.`);
     }
   }
 }
