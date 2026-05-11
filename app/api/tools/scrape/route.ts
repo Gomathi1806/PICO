@@ -1,5 +1,3 @@
-import { generateText } from "ai";
-import { groq } from "@ai-sdk/groq";
 import { withX402 } from "@x402/next";
 import { NextRequest, NextResponse } from "next/server";
 import { safeHandler } from "@/lib/safe-handler";
@@ -65,12 +63,17 @@ const handler = safeHandler(
         return NextResponse.json({ error: "Scraper returned empty content." }, { status: 502 });
       }
 
-      console.log("[pico] Generating summary with Groq...");
-      const { text } = await generateText({
-        model: groq("llama-3.1-8b-instant"),
-        system: "You summarize web pages for a Farcaster user. Output 3 tight bullets." + SAFETY_SUFFIX,
-        prompt: `Title: ${title}\n\nContent:\n${markdown.slice(0, 10000)}`,
-      });
+      console.log("[pico] Generating summary with Pollinations...");
+      const system = "You summarize web pages for a Farcaster user. Output 3 tight bullets." + SAFETY_SUFFIX;
+      const userPrompt = `Title: ${title}\n\nContent:\n${markdown.slice(0, 10000)}`;
+      const encodedPrompt = encodeURIComponent(`System: ${system}\n\nUser: ${userPrompt}`);
+      const pollinationsUrl = `https://text.pollinations.ai/${encodedPrompt}?model=openai&seed=${Math.floor(Math.random() * 1000000)}`;
+
+      const res = await fetch(pollinationsUrl);
+      if (!res.ok) {
+        throw new Error(`AI provider failed: ${res.status} ${res.statusText}`);
+      }
+      const text = (await res.text()).trim();
 
       console.log("[pico] Scrape successful");
       return NextResponse.json({ kind: "text", text, title, sourceUrl: url });

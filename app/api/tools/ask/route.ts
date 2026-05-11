@@ -1,5 +1,3 @@
-import { generateText } from "ai";
-import { groq } from "@ai-sdk/groq";
 import { withX402 } from "@x402/next";
 import { NextRequest, NextResponse } from "next/server";
 import { safeHandler } from "@/lib/safe-handler";
@@ -24,15 +22,21 @@ const handler = safeHandler(
       );
     }
 
-    const { text } = await generateText({
-      model: groq("llama-3.1-8b-instant"),
-      system:
-        "You answer one question for a Farcaster user. Be direct, concrete, and under 60 words. No preamble, no caveats unless they're load-bearing." +
-        SAFETY_SUFFIX,
-      prompt: clampText(question),
-    });
+    const system =
+      "You answer one question for a Farcaster user. Be direct, concrete, and under 60 words. No preamble, no caveats unless they're load-bearing." +
+      SAFETY_SUFFIX;
 
-    return NextResponse.json({ kind: "text", text, question });
+    const prompt = encodeURIComponent(`System: ${system}\n\nUser: ${clampText(question)}`);
+    // Use the 'openai' model in Pollinations for high quality free text
+    const pollinationsUrl = `https://text.pollinations.ai/${prompt}?model=openai&seed=${Math.floor(Math.random() * 1000000)}`;
+
+    const res = await fetch(pollinationsUrl);
+    if (!res.ok) {
+      throw new Error(`AI provider failed: ${res.status} ${res.statusText}`);
+    }
+    const text = await res.text();
+
+    return NextResponse.json({ kind: "text", text: text.trim(), question });
   },
 );
 
