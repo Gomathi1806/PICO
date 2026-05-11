@@ -2,6 +2,10 @@ import { facilitator as cdpFacilitator } from "@coinbase/x402";
 import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 
+// Fix literal newlines from Vercel UI copy-paste BEFORE the facilitator tries to use the secret
+if (process.env.CDP_API_KEY_SECRET?.includes("\\n")) {
+  process.env.CDP_API_KEY_SECRET = process.env.CDP_API_KEY_SECRET.replace(/\\n/g, "\n");
+}
 /**
  * v2 protocol uses CAIP-2 network identifiers, not v1's "base" / "base-sepolia".
  * We accept either form in env vars and normalize here.
@@ -56,12 +60,6 @@ export async function ensureX402Ready() {
       throw new Error("Missing CDP_API_KEY_ID or CDP_API_KEY_SECRET for Base mainnet. Please configure these in Vercel.");
     }
     
-    // Fix literal newlines from Vercel UI copy-paste
-    if (secret.includes("\\n")) {
-      secret = secret.replace(/\\n/g, "\n");
-      process.env.CDP_API_KEY_SECRET = secret; // overwrite for the @coinbase/x402 package
-    }
-
     if (!secret.includes("BEGIN EC PRIVATE KEY")) {
       throw new Error("CDP_API_KEY_SECRET is invalid. It must be the full multi-line PEM string including 'BEGIN EC PRIVATE KEY'. Check your Vercel environment variables.");
     }
