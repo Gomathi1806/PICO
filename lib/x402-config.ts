@@ -73,8 +73,10 @@ export async function ensureX402Ready() {
 
   if (!isInitialized) {
     try {
+      console.log(`[pico] Initializing x402Server for network: ${NETWORK}...`);
       await x402Server.initialize();
       isInitialized = true;
+      console.log("[pico] x402Server initialization successful.");
     } catch (error) {
       console.error("[pico] Failed to initialize x402Server:", error);
       throw error;

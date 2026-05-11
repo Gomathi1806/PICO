@@ -77,7 +77,7 @@ const handler = safeHandler(
     } catch (err: any) {
       console.error("[pico] Critical Scrape Error:", err);
       return NextResponse.json({ 
-        error: "Internal error during scrape.", 
+        error: `Scrape failed: ${err.message}`, 
         detail: err.message,
         stack: process.env.NODE_ENV === 'development' ? err.stack : undefined
       }, { status: 500 });
