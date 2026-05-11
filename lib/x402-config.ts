@@ -45,15 +45,39 @@ export const x402Server = new x402ResourceServer(facilitatorClient).register(
  * Ensures the x402 server is initialized and throws a clear error
  * if CDP credentials are required but missing or invalid.
  */
+let isInitialized = false;
+
 export async function ensureX402Ready() {
   if (IS_MAINNET) {
     const id = process.env.CDP_API_KEY_ID;
-    const secret = process.env.CDP_API_KEY_SECRET;
+    let secret = process.env.CDP_API_KEY_SECRET;
+    
     if (!id || !secret) {
       throw new Error("Missing CDP_API_KEY_ID or CDP_API_KEY_SECRET for Base mainnet. Please configure these in Vercel.");
     }
+    
+    // Fix literal newlines from Vercel UI copy-paste
+    if (secret.includes("\\n")) {
+      secret = secret.replace(/\\n/g, "\n");
+      process.env.CDP_API_KEY_SECRET = secret; // overwrite for the @coinbase/x402 package
+    }
+
     if (!secret.includes("BEGIN EC PRIVATE KEY")) {
       throw new Error("CDP_API_KEY_SECRET is invalid. It must be the full multi-line PEM string including 'BEGIN EC PRIVATE KEY'. Check your Vercel environment variables.");
+    }
+
+    if (!process.env.OPERATOR_WALLET_ADDRESS || process.env.OPERATOR_WALLET_ADDRESS.startsWith("0x00000000")) {
+      throw new Error("OPERATOR_WALLET_ADDRESS is missing or invalid. On Base mainnet, you must provide a real wallet address to receive USDC payments.");
+    }
+  }
+
+  if (!isInitialized) {
+    try {
+      await x402Server.initialize();
+      isInitialized = true;
+    } catch (error) {
+      console.error("[pico] Failed to initialize x402Server:", error);
+      throw error;
     }
   }
 }

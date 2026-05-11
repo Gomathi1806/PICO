@@ -116,5 +116,5 @@ export const POST = withX402(
   x402Server,
   undefined,
   undefined,
-  false,
+  true,
 );
