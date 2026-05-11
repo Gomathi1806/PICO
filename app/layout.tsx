@@ -44,6 +44,7 @@ export const metadata: Metadata = {
   other: {
     "fc:miniapp": JSON.stringify(miniAppEmbed),
     "fc:frame": JSON.stringify(miniAppEmbed),
+    "base:app_id": "6a01adcb9ee68cd142d1b18a",
   },
 };
 
