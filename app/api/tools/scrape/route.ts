@@ -6,6 +6,8 @@ import { safeHandler } from "@/lib/safe-handler";
 import { MAX_URL_LENGTH, SAFETY_SUFFIX } from "@/lib/safety";
 import { NETWORK, OPERATOR_ADDRESS, x402Server, ensureX402Ready } from "@/lib/x402-config";
 
+export const maxDuration = 60; // Firecrawl scraping can take up to 60s
+
 const handler = safeHandler(
   "scrape",
   async (req: NextRequest): Promise<NextResponse> => {
@@ -14,7 +16,12 @@ const handler = safeHandler(
       await ensureX402Ready();
       
       const body = await req.json();
-      const { url } = body as { url?: string };
+      let { url } = body as { url?: string };
+      
+      if (url && !/^https?:\/\//i.test(url)) {
+        url = `https://${url}`;
+      }
+
       console.log("[pico] Scraping URL:", url);
 
       if (!url || !/^https?:\/\//.test(url)) {
@@ -44,6 +51,12 @@ const handler = safeHandler(
       }
 
       const scraped = await scrape.json();
+      
+      if (scraped.success === false) {
+        console.error("[pico] Firecrawl returned success: false", scraped);
+        return NextResponse.json({ error: "Scraper failed.", detail: scraped.error }, { status: 502 });
+      }
+
       const markdown = scraped.data?.markdown ?? "";
       const title = scraped.data?.metadata?.title ?? url;
 

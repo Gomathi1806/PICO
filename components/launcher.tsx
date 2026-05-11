@@ -53,6 +53,8 @@ export function Launcher() {
   const [hasFarcasterHost, setHasFarcasterHost] = useState<boolean | null>(null);
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
   const [usdcBalance, setUsdcBalance] = useState<string | null>(null);
+  const [fid, setFid] = useState<string | null>(null);
+  const [referral, setReferral] = useState<{ invited: number; credit: number } | null>(null);
 
   useEffect(() => {
     sdk.actions.ready().catch(() => {});
@@ -81,6 +83,48 @@ export function Launcher() {
         }
       } catch {
         setHasFarcasterHost(false);
+      }
+    })();
+  }, []);
+
+  // Resolve FID and referral state in a separate effect — independent of
+  // wallet probing so a slow wallet handshake doesn't block the viral hooks.
+  useEffect(() => {
+    (async () => {
+      let myFid: string | null = null;
+      try {
+        const ctx = await sdk.context;
+        const raw = ctx?.user?.fid;
+        if (typeof raw === "number") myFid = String(raw);
+      } catch {
+        // Outside Warpcast — no FID context. That's fine.
+      }
+      if (myFid) setFid(myFid);
+
+      // If the URL contains ?ref=<fid> and we're not the same person,
+      // record the referral. Server is idempotent — safe to fire even if
+      // already redeemed.
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const refRaw = params.get("ref")?.trim();
+        if (myFid && refRaw && /^[0-9]+$/.test(refRaw) && refRaw !== myFid) {
+          await fetch("/api/referral", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ referrer: refRaw, referee: myFid }),
+          }).catch(() => {});
+        }
+      } catch {
+        /* no window during SSR */
+      }
+
+      if (myFid) {
+        try {
+          const res = await fetch(`/api/referral?fid=${encodeURIComponent(myFid)}`);
+          if (res.ok) setReferral(await res.json());
+        } catch {
+          /* ignore */
+        }
       }
     })();
   }, []);
@@ -126,9 +170,15 @@ export function Launcher() {
       );
       let res: Response;
       try {
+        const headers: Record<string, string> = {
+          "Content-Type": "application/json",
+        };
+        // Identify the caller for per-FID rate limiting + spend caps.
+        // Falls back to IP server-side if absent.
+        if (fid) headers["X-Pico-FID"] = fid;
         res = await fetchWithPay(tool.endpoint, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers,
           body,
         });
       } catch (e) {
@@ -173,19 +223,41 @@ export function Launcher() {
 
   async function castResult() {
     if (!result) return;
+    // Build a referral-tagged share URL so anyone who taps the embed and pays
+    // attributes credit back to the caster.
+    const shareUrl = fid
+      ? `${process.env.NEXT_PUBLIC_APP_URL ?? ""}?ref=${fid}`
+      : process.env.NEXT_PUBLIC_APP_URL ?? "";
+    const stamp = `made with pico — pennies of AI, settled inline ↗${
+      shareUrl ? ` ${shareUrl}` : ""
+    }`;
     const text =
       result.kind === "image"
-        ? `${result.prompt}\n\nmade with pico — pennies of AI, settled inline ↗`
+        ? `${result.prompt}\n\n${stamp}`
         : `${result.text}${
             result.sourceUrl ? `\n\nsource: ${result.sourceUrl}` : ""
-          }\n\nvia pico — pennies of AI, settled inline ↗`;
+          }\n\n${stamp}`;
     const embeds: string[] = result.kind === "image" ? [result.url] : [];
     try {
       await sdk.actions.composeCast({ text, embeds: embeds as [string] });
     } catch {
-      // Fallback for browsers / clients that don't support composeCast.
       const fallback = `https://warpcast.com/~/compose?text=${encodeURIComponent(text)}`;
       window.open(fallback, "_blank");
+    }
+  }
+
+  async function castInvite() {
+    const shareUrl = fid
+      ? `${process.env.NEXT_PUBLIC_APP_URL ?? "https://pico-silk.vercel.app"}?ref=${fid}`
+      : process.env.NEXT_PUBLIC_APP_URL ?? "https://pico-silk.vercel.app";
+    const text = `pico — pennies of AI on Farcaster.\n\npay $0.05, get a thing, post it.\n\n${shareUrl}`;
+    try {
+      await sdk.actions.composeCast({ text, embeds: [shareUrl] });
+    } catch {
+      window.open(
+        `https://warpcast.com/~/compose?text=${encodeURIComponent(text)}`,
+        "_blank",
+      );
     }
   }
 
@@ -193,9 +265,29 @@ export function Launcher() {
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6 p-4">
       <header className="flex items-center justify-between">
         <PicoHero />
-        <Badge variant="secondary" className="font-mono text-[10px]">
-          {(process.env.NEXT_PUBLIC_X402_NETWORK?.trim() || "base-sepolia").replace("eip155:8453", "base").replace("eip155:84532", "base-sepolia")}
-        </Badge>
+        <div className="flex flex-col items-end gap-1.5">
+          <Badge variant="secondary" className="font-mono text-[10px]">
+            {(process.env.NEXT_PUBLIC_X402_NETWORK?.trim() || "base-sepolia").replace("eip155:8453", "base").replace("eip155:84532", "base-sepolia")}
+          </Badge>
+          {fid && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={castInvite}
+              className="h-7 px-2 text-[11px]"
+              title={
+                referral
+                  ? `Invited: ${referral.invited} · Free calls: ${referral.credit}`
+                  : "Invite friends — both get 2 free calls"
+              }
+            >
+              Invite
+              {referral && referral.invited > 0 ? (
+                <span className="ml-1 text-muted-foreground">· {referral.invited}</span>
+              ) : null}
+            </Button>
+          )}
+        </div>
       </header>
 
       {hasFarcasterHost === false && (

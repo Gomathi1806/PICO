@@ -31,6 +31,7 @@ const miniAppEmbed = {
 };
 
 export const metadata: Metadata = {
+
   title: "pico — pennies of AI, settled inline",
   description:
     "Pico is a Farcaster Mini App that runs AI tools (image, scrape, ask, summarize) and charges a few cents of USDC per call over the x402 protocol.",
