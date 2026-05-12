@@ -27,13 +27,12 @@ export const OPERATOR_ADDRESS = (process.env.OPERATOR_WALLET_ADDRESS?.trim() ||
   "0x0000000000000000000000000000000000000000") as `0x${string}`;
 
 /**
- * Pick the right facilitator for the network:
- * - mainnet (eip155:8453)  → Coinbase CDP (requires CDP_API_KEY_ID + CDP_API_KEY_SECRET)
- * - testnet (eip155:84532) → public https://x402.org/facilitator (no credentials needed)
+ * Use the Coinbase CDP facilitator for both testnet and mainnet.
+ * The old public facilitator at x402.org/facilitator no longer works (returns 404).
+ * The CDP facilitator at api.cdp.coinbase.com supports both networks and
+ * auto-reads CDP_API_KEY_ID + CDP_API_KEY_SECRET from environment variables.
  */
-const facilitatorClient = IS_MAINNET
-  ? new HTTPFacilitatorClient(cdpFacilitator)
-  : new HTTPFacilitatorClient({ url: "https://x402.org/facilitator" });
+const facilitatorClient = new HTTPFacilitatorClient(cdpFacilitator);
 
 /**
  * Shared x402 resource server.
