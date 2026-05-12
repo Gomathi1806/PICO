@@ -58,19 +58,33 @@ const handler = safeHandler(
       const markdown = scraped.data?.markdown ?? "";
       const title = scraped.data?.metadata?.title ?? url;
 
+      console.log(`[pico] Firecrawl returned ${markdown.length} chars of markdown`);
+
       if (!markdown) {
         console.error("[pico] Scraper returned no content");
         return NextResponse.json({ error: "Scraper returned empty content." }, { status: 502 });
       }
 
-      console.log("[pico] Generating summary with Pollinations...");
+      console.log("[pico] Generating summary with Pollinations (POST)...");
       const system = "You summarize web pages for a Farcaster user. Output 3 tight bullets." + SAFETY_SUFFIX;
       const userPrompt = `Title: ${title}\n\nContent:\n${markdown.slice(0, 10000)}`;
-      const encodedPrompt = encodeURIComponent(`System: ${system}\n\nUser: ${userPrompt}`);
-      const pollinationsUrl = `https://text.pollinations.ai/${encodedPrompt}?model=openai&seed=${Math.floor(Math.random() * 1000000)}`;
 
-      const res = await fetch(pollinationsUrl);
+      const res = await fetch("https://text.pollinations.ai/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: userPrompt },
+          ],
+          model: "openai",
+          seed: Math.floor(Math.random() * 1000000),
+        }),
+      });
+
       if (!res.ok) {
+        const errorText = await res.text().catch(() => "Unknown error");
+        console.error("[pico] Pollinations failed:", res.status, errorText);
         throw new Error(`AI provider failed: ${res.status} ${res.statusText}`);
       }
       const text = (await res.text()).trim();

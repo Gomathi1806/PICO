@@ -26,17 +26,27 @@ const handler = safeHandler(
       "You answer one question for a Farcaster user. Be direct, concrete, and under 60 words. No preamble, no caveats unless they're load-bearing." +
       SAFETY_SUFFIX;
 
-    const prompt = encodeURIComponent(`System: ${system}\n\nUser: ${clampText(question)}`);
-    // Use the 'openai' model in Pollinations for high quality free text
-    const pollinationsUrl = `https://text.pollinations.ai/${prompt}?model=openai&seed=${Math.floor(Math.random() * 1000000)}`;
+    const res = await fetch("https://text.pollinations.ai/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: clampText(question) },
+        ],
+        model: "openai",
+        seed: Math.floor(Math.random() * 1000000),
+      }),
+    });
 
-    const res = await fetch(pollinationsUrl);
     if (!res.ok) {
+      const errorText = await res.text().catch(() => "Unknown error");
+      console.error("[pico] Pollinations failed:", res.status, errorText);
       throw new Error(`AI provider failed: ${res.status} ${res.statusText}`);
     }
-    const text = await res.text();
+    const text = (await res.text()).trim();
 
-    return NextResponse.json({ kind: "text", text: text.trim(), question });
+    return NextResponse.json({ kind: "text", text, question });
   },
 );
 

@@ -88,11 +88,22 @@ const handler = safeHandler(
       "Summarize a Farcaster thread for someone catching up. Output: one sentence on the topic, then 3 bullets on the key points or disagreements. Plain text, no preamble." +
       SAFETY_SUFFIX;
 
-    const encodedPrompt = encodeURIComponent(`System: ${system}\n\nUser: ${transcript}`);
-    const pollinationsUrl = `https://text.pollinations.ai/${encodedPrompt}?model=openai&seed=${Math.floor(Math.random() * 1000000)}`;
+    const res = await fetch("https://text.pollinations.ai/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: transcript },
+        ],
+        model: "openai",
+        seed: Math.floor(Math.random() * 1000000),
+      }),
+    });
 
-    const res = await fetch(pollinationsUrl);
     if (!res.ok) {
+      const errorText = await res.text().catch(() => "Unknown error");
+      console.error("[pico] Pollinations failed:", res.status, errorText);
       throw new Error(`AI provider failed: ${res.status} ${res.statusText}`);
     }
     const text = (await res.text()).trim();
