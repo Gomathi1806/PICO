@@ -67,8 +67,8 @@ export async function ensureX402Ready() {
       throw new Error("Missing CDP_API_KEY_ID or CDP_API_KEY_SECRET for Base mainnet. Please configure these in Vercel.");
     }
     
-    if (!secret.includes("BEGIN EC PRIVATE KEY")) {
-      throw new Error("CDP_API_KEY_SECRET is invalid. It must be the full multi-line PEM string including 'BEGIN EC PRIVATE KEY'. Check your Vercel environment variables.");
+    if (!secret) {
+      throw new Error("CDP_API_KEY_SECRET is invalid or missing.");
     }
 
     if (!process.env.OPERATOR_WALLET_ADDRESS || process.env.OPERATOR_WALLET_ADDRESS.startsWith("0x00000000")) {
