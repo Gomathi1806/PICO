@@ -1,26 +1,15 @@
 import { facilitator as cdpFacilitator } from "@coinbase/x402";
 import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
+import { withX402 } from "@x402/next";
+import { NextRequest, NextResponse } from "next/server";
 
 // Fix literal newlines from Vercel UI copy-paste BEFORE the facilitator tries to use the secret
 if (process.env.CDP_API_KEY_SECRET?.includes("\\n")) {
   process.env.CDP_API_KEY_SECRET = process.env.CDP_API_KEY_SECRET.replace(/\\n/g, "\n");
 }
 
-/**
- * v2 protocol uses CAIP-2 network identifiers, not v1's "base" / "base-sepolia".
- * We accept either form in env vars and normalize here.
- *
- * Supported networks:
- *   base            → eip155:8453  (Base mainnet)
- *   base-sepolia    → eip155:84532 (Base testnet)
- *   unichain        → eip155:130   (Unichain mainnet)
- *   unichain-sepolia→ eip155:1301  (Unichain testnet)
- */
-const NETWORK_ALIAS: Record<
-  string,
-  "eip155:8453" | "eip155:84532" | "eip155:130" | "eip155:1301"
-> = {
+const NETWORK_ALIAS: Record<string, "eip155:8453" | "eip155:84532" | "eip155:130" | "eip155:1301"> = {
   // Base
   base: "eip155:8453",
   "eip155:8453": "eip155:8453",
@@ -45,9 +34,11 @@ const facilitatorClient = IS_MAINNET
 
 export const x402Server = new x402ResourceServer(facilitatorClient);
 
-let initializedNetworks = new Set<string>();
+let initialized = false;
 
-export async function ensureX402Ready(network: string = DEFAULT_NETWORK) {
+export async function ensureAllX402Ready() {
+  if (initialized) return;
+
   if (IS_MAINNET) {
     const id = process.env.CDP_API_KEY_ID;
     const secret = process.env.CDP_API_KEY_SECRET;
@@ -56,17 +47,49 @@ export async function ensureX402Ready(network: string = DEFAULT_NETWORK) {
     }
   }
 
-  if (!initializedNetworks.has(network)) {
+  const networks = IS_MAINNET ? ["eip155:8453", "eip155:130"] : ["eip155:84532", "eip155:1301"];
+  
+  for (const net of networks) {
     try {
-      console.log(`[pico] Registering & initializing network: ${network}...`);
-      x402Server.register(network as any, new ExactEvmScheme());
-      await x402Server.initialize();
-      initializedNetworks.add(network);
-      console.log(`[pico] x402 success for ${network}`);
+      console.log(`[pico] Registering & initializing network: ${net}...`);
+      x402Server.register(net as any, new ExactEvmScheme());
     } catch (error: any) {
-      console.error(`[pico] x402 failed for ${network}:`, error);
-      throw new Error(`Facilitator init failed for ${network}: ${error.message}`);
+      console.error(`[pico] Failed to register ${net}:`, error);
     }
+  }
+  
+  try {
+    await x402Server.initialize();
+    initialized = true;
+    console.log(`[pico] x402 success for all configured networks`);
+  } catch (error: any) {
+    console.error(`[pico] x402 initialization failed:`, error);
   }
 }
 
+// A helper wrapper that dynamically constructs the RouteConfig for all active networks
+// and ensures the server is initialized before handling the request.
+export function createMultiNetworkHandler<T = unknown>(
+  handler: (req: NextRequest) => Promise<NextResponse<T>>,
+  price: string,
+  description: string
+) {
+  return async function POST(req: NextRequest) {
+    await ensureAllX402Ready();
+
+    const networks = IS_MAINNET ? ["eip155:8453", "eip155:130"] : ["eip155:84532", "eip155:1301"];
+    const accepts = networks.map(net => ({
+      scheme: "exact" as const,
+      price,
+      network: net as any,
+      payTo: OPERATOR_ADDRESS,
+    }));
+
+    const wrapped = withX402(handler, {
+      accepts,
+      description
+    }, x402Server, undefined, undefined, false);
+
+    return wrapped(req);
+  }
+}
