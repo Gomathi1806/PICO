@@ -6,30 +6,49 @@ import { ExactEvmScheme } from "@x402/evm/exact/server";
 if (process.env.CDP_API_KEY_SECRET?.includes("\\n")) {
   process.env.CDP_API_KEY_SECRET = process.env.CDP_API_KEY_SECRET.replace(/\\n/g, "\n");
 }
+
 /**
  * v2 protocol uses CAIP-2 network identifiers, not v1's "base" / "base-sepolia".
  * We accept either form in env vars and normalize here.
+ *
+ * Supported networks:
+ *   base            → eip155:8453  (Base mainnet)
+ *   base-sepolia    → eip155:84532 (Base testnet)
+ *   unichain        → eip155:130   (Unichain mainnet)
+ *   unichain-sepolia→ eip155:1301  (Unichain testnet)
  */
-const NETWORK_ALIAS: Record<string, "eip155:8453" | "eip155:84532"> = {
+const NETWORK_ALIAS: Record<
+  string,
+  "eip155:8453" | "eip155:84532" | "eip155:130" | "eip155:1301"
+> = {
+  // Base
   base: "eip155:8453",
   "eip155:8453": "eip155:8453",
   "base-sepolia": "eip155:84532",
   "eip155:84532": "eip155:84532",
+  // Unichain
+  unichain: "eip155:130",
+  "eip155:130": "eip155:130",
+  "unichain-sepolia": "eip155:1301",
+  "eip155:1301": "eip155:1301",
 };
 
 const rawNetwork = (process.env.X402_NETWORK?.trim() || "base-sepolia").toLowerCase();
 const network = NETWORK_ALIAS[rawNetwork] ?? "eip155:84532";
 
 export const NETWORK = network;
-export const IS_MAINNET = network === "eip155:8453";
+export const IS_MAINNET = network === "eip155:8453" || network === "eip155:130";
+export const IS_UNICHAIN = network === "eip155:130" || network === "eip155:1301";
+export const IS_BASE = network === "eip155:8453" || network === "eip155:84532";
 
 export const OPERATOR_ADDRESS = (process.env.OPERATOR_WALLET_ADDRESS?.trim() ||
   "0x0000000000000000000000000000000000000000") as `0x${string}`;
 
 /**
  * Pick the right facilitator for the network:
- * - mainnet (eip155:8453)  → Coinbase CDP (requires CDP_API_KEY_ID + CDP_API_KEY_SECRET)
- * - testnet (eip155:84532) → public facilitator at www.x402.org/facilitator
+ * - Base mainnet (eip155:8453)       → Coinbase CDP
+ * - Unichain mainnet (eip155:130)    → Coinbase CDP (same CDP supports Unichain)
+ * - testnets                         → public facilitator at www.x402.org/facilitator
  *
  * IMPORTANT: The non-www URL (x402.org/facilitator) returns a 308 redirect to
  * www.x402.org/facilitator, which HTTPFacilitatorClient does NOT follow.
@@ -39,7 +58,7 @@ const facilitatorClient = IS_MAINNET
   ? new HTTPFacilitatorClient(cdpFacilitator)
   : new HTTPFacilitatorClient({ url: "https://www.x402.org/facilitator" });
 
-console.log(`[pico] Network: ${network}, IS_MAINNET: ${IS_MAINNET}`);
+console.log(`[pico] Network: ${network}, IS_MAINNET: ${IS_MAINNET}, IS_UNICHAIN: ${IS_UNICHAIN}`);
 console.log(`[pico] Facilitator: ${IS_MAINNET ? "CDP (api.cdp.coinbase.com)" : "Public (www.x402.org/facilitator)"}`);
 
 /**

@@ -1,10 +1,10 @@
 "use client";
 
 import { sdk } from "@farcaster/miniapp-sdk";
-import { Image as ImageIcon, Link2, Loader2, MessageSquare, Wand2 } from "lucide-react";
+import { Image as ImageIcon, Link2, Loader2, MessageSquare, Wand2, Activity } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPublicClient, formatUnits, http } from "viem";
-import { base, baseSepolia } from "viem/chains";
+import { base, baseSepolia, unichain, unichainSepolia } from "viem/chains";
 import { PicoHero } from "@/components/pico-logo";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -19,16 +19,23 @@ import { Textarea } from "@/components/ui/textarea";
 import { getConnectedWallet } from "@/lib/farcaster-wallet";
 import { TOOLS, type Tool, type ToolId } from "@/lib/tools";
 
-// Network config — reads the same env var the server uses
-const _RAW = (process.env.NEXT_PUBLIC_X402_NETWORK ?? "base-sepolia").trim();
-const IS_MAINNET_CLIENT = _RAW === "base" || _RAW === "eip155:8453";
-const clientChain = IS_MAINNET_CLIENT ? base : baseSepolia;
+// Resolve network logic
+const _RAW = (process.env.NEXT_PUBLIC_X402_NETWORK ?? "base-sepolia").trim().toLowerCase();
+let clientChain = baseSepolia;
+let USDC_ADDRESS = "0x036CbD53842c5426634e7929541eC2318f3dCF7e" as `0x${string}`; // Base Sepolia
 
-// USDC contract addresses
-const USDC_ADDRESS = (IS_MAINNET_CLIENT
-  ? "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"  // Base mainnet
-  : "0x036CbD53842c5426634e7929541eC2318f3dCF7e"  // Base Sepolia
-) as `0x${string}`;
+if (_RAW === "base" || _RAW === "eip155:8453") {
+  clientChain = base;
+  USDC_ADDRESS = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913" as `0x${string}`;
+} else if (_RAW === "unichain" || _RAW === "eip155:130") {
+  clientChain = unichain as any;
+  USDC_ADDRESS = "0x078D782b760474a361dDA0AF3839290b0EF57AD6" as `0x${string}`; // Unichain Mainnet USDC (Placeholder/Bridged)
+} else if (_RAW === "unichain-sepolia" || _RAW === "eip155:1301") {
+  clientChain = unichainSepolia as any;
+  USDC_ADDRESS = "0x31d0220469e10c4E71834a79b1f276d740d3768F" as `0x${string}`; // Standard OP Sepolia USDC
+}
+
+const IS_MAINNET_CLIENT = clientChain === base || clientChain === unichain;
 
 const ERC20_ABI = [{ inputs: [{ name: "account", type: "address" }], name: "balanceOf", outputs: [{ type: "uint256" }], stateMutability: "view", type: "function" }] as const;
 const publicClient = createPublicClient({ chain: clientChain, transport: http() });
@@ -38,6 +45,7 @@ const ICONS: Record<ToolId, React.ComponentType<{ className?: string }>> = {
   scrape: Link2,
   ask: Wand2,
   "summarize-thread": MessageSquare,
+  "swap-signal": Activity,
 };
 
 type Result =

@@ -5,12 +5,30 @@ import { x402Client } from "@x402/core/client";
 import { registerExactEvmScheme } from "@x402/evm/exact/client";
 import { wrapFetchWithPayment } from "@x402/fetch";
 import { createWalletClient, custom, publicActions, type WalletClient } from "viem";
-import { base, baseSepolia } from "viem/chains";
+import { base, baseSepolia, unichain, unichainSepolia } from "viem/chains";
 
 const RAW_NETWORK = (process.env.NEXT_PUBLIC_X402_NETWORK ?? "base-sepolia").trim();
-const IS_MAINNET = RAW_NETWORK === "base" || RAW_NETWORK === "eip155:8453";
-const chain = IS_MAINNET ? base : baseSepolia;
-const CHAIN_ID_HEX = IS_MAINNET ? "0x2105" : "0x14a34"; // 8453 / 84532
+
+type SupportedNetwork = "base" | "base-sepolia" | "unichain" | "unichain-sepolia";
+
+function resolveNetwork(raw: string): SupportedNetwork {
+  const lower = raw.toLowerCase();
+  if (lower === "base" || lower === "eip155:8453") return "base";
+  if (lower === "unichain" || lower === "eip155:130") return "unichain";
+  if (lower === "unichain-sepolia" || lower === "eip155:1301") return "unichain-sepolia";
+  return "base-sepolia"; // default
+}
+
+const RESOLVED = resolveNetwork(RAW_NETWORK);
+
+const CHAIN_MAP = {
+  "base": { viemChain: base, chainIdHex: "0x2105" },           // 8453
+  "base-sepolia": { viemChain: baseSepolia, chainIdHex: "0x14a34" }, // 84532
+  "unichain": { viemChain: unichain, chainIdHex: "0x82" },     // 130
+  "unichain-sepolia": { viemChain: unichainSepolia, chainIdHex: "0x515" }, // 1301
+} as const;
+
+const { viemChain: chain, chainIdHex: CHAIN_ID_HEX } = CHAIN_MAP[RESOLVED];
 
 type FetchWithPay = ReturnType<typeof wrapFetchWithPayment>;
 

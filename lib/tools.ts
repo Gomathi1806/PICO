@@ -1,4 +1,4 @@
-export type ToolId = "image" | "scrape" | "ask" | "summarize-thread";
+export type ToolId = "image" | "scrape" | "ask" | "summarize-thread" | "swap-signal";
 
 export type ToolField = {
   name: string;
@@ -86,6 +86,30 @@ export const TOOLS: Tool[] = [
         placeholder: "https://warpcast.com/~/conversations/0x…",
         type: "text",
         required: true,
+      },
+    ],
+  },
+  {
+    id: "swap-signal",
+    label: "Swap Signal",
+    tagline: "AI alpha on any token before you swap on Unichain",
+    price: "$0.05",
+    resultKind: "text",
+    endpoint: "/api/tools/swap-signal",
+    fields: [
+      {
+        name: "token",
+        label: "Token name or address",
+        placeholder: "UNI, WETH, or 0x1f98…",
+        type: "text",
+        required: true,
+      },
+      {
+        name: "context",
+        label: "What are you trying to do? (optional)",
+        placeholder: "Thinking of swapping 500 USDC → UNI on Uniswap V4",
+        type: "textarea",
+        required: false,
       },
     ],
   },
