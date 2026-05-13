@@ -33,13 +33,10 @@ const NETWORK_ALIAS: Record<
   "eip155:1301": "eip155:1301",
 };
 
-const rawNetwork = (process.env.X402_NETWORK?.trim() || "base-sepolia").toLowerCase();
-const network = NETWORK_ALIAS[rawNetwork] ?? "eip155:84532";
-
-export const NETWORK = network;
-export const IS_MAINNET = network === "eip155:8453" || network === "eip155:130";
-export const IS_UNICHAIN = network === "eip155:130" || network === "eip155:1301";
-export const IS_BASE = network === "eip155:8453" || network === "eip155:84532";
+export const NETWORK = Array.from(new Set(Object.values(NETWORK_ALIAS)));
+export const IS_MAINNET = (process.env.X402_NETWORK?.trim().toLowerCase() === "base") || (process.env.X402_NETWORK?.trim().toLowerCase() === "unichain");
+export const IS_UNICHAIN = (process.env.X402_NETWORK?.trim().toLowerCase().includes("unichain"));
+export const IS_BASE = (process.env.X402_NETWORK?.trim().toLowerCase().includes("base"));
 
 export const OPERATOR_ADDRESS = (process.env.OPERATOR_WALLET_ADDRESS?.trim() ||
   "0x0000000000000000000000000000000000000000") as `0x${string}`;
@@ -66,10 +63,10 @@ console.log(`[pico] Facilitator: ${IS_MAINNET ? "CDP (api.cdp.coinbase.com)" : "
  * withX402 calls initialize() on the first request (syncFacilitatorOnStart
  * defaults to true) — this fetches supported payment kinds from the facilitator.
  */
-export const x402Server = new x402ResourceServer(facilitatorClient).register(
-  network,
-  new ExactEvmScheme(),
-);
+export const x402Server = new x402ResourceServer(facilitatorClient);
+for (const alias of Object.values(NETWORK_ALIAS)) {
+  x402Server.register(alias, new ExactEvmScheme());
+}
 
 /** 
  * Ensures the x402 server is initialized and throws a clear error

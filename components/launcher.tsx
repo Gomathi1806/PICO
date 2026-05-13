@@ -16,29 +16,34 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { getConnectedWallet } from "@/lib/farcaster-wallet";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { getConnectedWallet, type SupportedNetwork } from "@/lib/farcaster-wallet";
 import { TOOLS, type Tool, type ToolId } from "@/lib/tools";
 
-// Resolve network logic
-const _RAW = (process.env.NEXT_PUBLIC_X402_NETWORK ?? "base-sepolia").trim().toLowerCase();
-let clientChain = baseSepolia;
-let USDC_ADDRESS = "0x036CbD53842c5426634e7929541eC2318f3dCF7e" as `0x${string}`; // Base Sepolia
-
-if (_RAW === "base" || _RAW === "eip155:8453") {
-  clientChain = base;
-  USDC_ADDRESS = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913" as `0x${string}`;
-} else if (_RAW === "unichain" || _RAW === "eip155:130") {
-  clientChain = unichain as any;
-  USDC_ADDRESS = "0x078D782b760474a361dDA0AF3839290b0EF57AD6" as `0x${string}`; // Unichain Mainnet USDC (Placeholder/Bridged)
-} else if (_RAW === "unichain-sepolia" || _RAW === "eip155:1301") {
-  clientChain = unichainSepolia as any;
-  USDC_ADDRESS = "0x31d0220469e10c4E71834a79b1f276d740d3768F" as `0x${string}`; // Standard OP Sepolia USDC
-}
-
-const IS_MAINNET_CLIENT = clientChain === base || clientChain === unichain;
+const NETWORK_CONFIG = {
+  "base": { 
+    name: "Base", 
+    chain: base, 
+    usdc: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913" as `0x${string}` 
+  },
+  "base-sepolia": { 
+    name: "Base Sepolia", 
+    chain: baseSepolia, 
+    usdc: "0x036CbD53842c5426634e7929541eC2318f3dCF7e" as `0x${string}` 
+  },
+  "unichain": { 
+    name: "Unichain", 
+    chain: unichain as any, 
+    usdc: "0x078D782b760474a361dDA0AF3839290b0EF57AD6" as `0x${string}` 
+  },
+  "unichain-sepolia": { 
+    name: "Unichain Sepolia", 
+    chain: unichainSepolia as any, 
+    usdc: "0x31d0220469e10c4E71834a79b1f276d740d3768F" as `0x${string}` 
+  },
+} as const;
 
 const ERC20_ABI = [{ inputs: [{ name: "account", type: "address" }], name: "balanceOf", outputs: [{ type: "uint256" }], stateMutability: "view", type: "function" }] as const;
-const publicClient = createPublicClient({ chain: clientChain, transport: http() });
 
 const ICONS: Record<ToolId, React.ComponentType<{ className?: string }>> = {
   image: ImageIcon,
@@ -63,6 +68,17 @@ export function Launcher() {
   const [usdcBalance, setUsdcBalance] = useState<string | null>(null);
   const [fid, setFid] = useState<string | null>(null);
   const [referral, setReferral] = useState<{ invited: number; credit: number } | null>(null);
+  
+  const [selectedNetwork, setSelectedNetwork] = useState<SupportedNetwork>(() => {
+    const raw = (process.env.NEXT_PUBLIC_X402_NETWORK ?? "base-sepolia").trim().toLowerCase();
+    if (raw === "base" || raw === "eip155:8453") return "base";
+    if (raw === "unichain" || raw === "eip155:130") return "unichain";
+    if (raw === "unichain-sepolia" || raw === "eip155:1301") return "unichain-sepolia";
+    return "base-sepolia";
+  });
+
+  const config = NETWORK_CONFIG[selectedNetwork];
+  const IS_MAINNET_CLIENT = selectedNetwork === "base" || selectedNetwork === "unichain";
 
   useEffect(() => {
     sdk.actions.ready().catch(() => {});
@@ -70,33 +86,34 @@ export function Launcher() {
       try {
         const provider = await sdk.wallet.getEthereumProvider();
         if (!provider) return setHasFarcasterHost(false);
-        await provider.request({ method: "eth_chainId" });
         setHasFarcasterHost(true);
-        // Get the actual signing wallet address and its USDC balance
-        const accounts = await provider.request({ method: "eth_requestAccounts" }) as string[];
-        const addr = accounts[0];
-        if (addr) {
-          setWalletAddress(addr);
+        
+        // Use the selected network to get the wallet and balance
+        const { address } = await getConnectedWallet(selectedNetwork);
+        if (address) {
+          setWalletAddress(address);
           try {
+            const publicClient = createPublicClient({ chain: config.chain, transport: http() });
             const bal = await publicClient.readContract({
-              address: USDC_ADDRESS,
+              address: config.usdc,
               abi: ERC20_ABI,
               functionName: "balanceOf",
-              args: [addr as `0x${string}`],
+              args: [address as `0x${string}`],
             });
             setUsdcBalance(formatUnits(bal, 6));
-          } catch {
+          } catch (e) {
+            console.error("Balance check failed:", e);
             setUsdcBalance("?");
           }
         }
-      } catch {
+      } catch (e) {
+        console.error("Wallet initialization failed:", e);
         setHasFarcasterHost(false);
       }
     })();
-  }, []);
+  }, [selectedNetwork, config.chain, config.usdc]);
 
-  // Resolve FID and referral state in a separate effect — independent of
-  // wallet probing so a slow wallet handshake doesn't block the viral hooks.
+  // Resolve FID and referral state
   useEffect(() => {
     (async () => {
       let myFid: string | null = null;
@@ -105,13 +122,10 @@ export function Launcher() {
         const raw = ctx?.user?.fid;
         if (typeof raw === "number") myFid = String(raw);
       } catch {
-        // Outside Warpcast — no FID context. That's fine.
+        // Outside Warpcast — no FID context.
       }
       if (myFid) setFid(myFid);
 
-      // If the URL contains ?ref=<fid> and we're not the same person,
-      // record the referral. Server is idempotent — safe to fire even if
-      // already redeemed.
       try {
         const params = new URLSearchParams(window.location.search);
         const refRaw = params.get("ref")?.trim();
@@ -123,7 +137,7 @@ export function Launcher() {
           }).catch(() => {});
         }
       } catch {
-        /* no window during SSR */
+        /* ignore */
       }
 
       if (myFid) {
@@ -157,17 +171,13 @@ export function Launcher() {
 
     setRunning(true);
     try {
-      // Two distinct failure modes — connect (wallet not available, e.g.
-      // browser tab outside Warpcast) and payment (x402 signing/settlement).
-      // Both manifest as cryptic viem `RpcResponse.InternalError`s, so we
-      // wrap each separately and translate them into actionable messages.
       let fetchWithPay: Awaited<ReturnType<typeof getConnectedWallet>>["fetchWithPay"];
       try {
-        ({ fetchWithPay } = await getConnectedWallet());
+        ({ fetchWithPay } = await getConnectedWallet(selectedNetwork));
       } catch (e) {
         console.error("[pico] wallet connect failed:", e);
         throw new Error(
-          "Wallet not available. Open this Mini App inside Warpcast (or another Farcaster client) so payments can be signed.",
+          "Wallet not available. Open this Mini App inside Warpcast so payments can be signed.",
         );
       }
 
@@ -180,9 +190,8 @@ export function Launcher() {
       try {
         const headers: Record<string, string> = {
           "Content-Type": "application/json",
+          "X-X402-Network": selectedNetwork, // Pass network to backend if needed
         };
-        // Identify the caller for per-FID rate limiting + spend caps.
-        // Falls back to IP server-side if absent.
         if (fid) headers["X-Pico-FID"] = fid;
         res = await fetchWithPay(tool.endpoint, {
           method: "POST",
@@ -191,7 +200,6 @@ export function Launcher() {
         });
       } catch (e) {
         console.error("[pico] x402 payment failed:", e);
-        // Surface the real error (wallet rejection, signing error, etc.)
         const reason = e instanceof Error ? e.message : String(e);
         throw new Error(`Payment failed: ${reason}`);
       }
@@ -199,13 +207,11 @@ export function Launcher() {
         let message = `Request failed (${res.status}).`;
         try {
           const data = await res.clone().json();
-          // x402 payment-error body has { error, invalidReason }
           if (data?.invalidReason) {
             message = `Payment rejected: ${data.invalidReason}`;
           } else if (data?.error && typeof data.error === "string") {
             message = data.error;
           } else if (res.status === 402) {
-            // Try payment-required header for more detail
             const hdr = res.headers.get("payment-required");
             if (hdr) {
               try {
@@ -231,8 +237,6 @@ export function Launcher() {
 
   async function castResult() {
     if (!result) return;
-    // Build a referral-tagged share URL so anyone who taps the embed and pays
-    // attributes credit back to the caster.
     const shareUrl = fid
       ? `${process.env.NEXT_PUBLIC_APP_URL ?? ""}?ref=${fid}`
       : process.env.NEXT_PUBLIC_APP_URL ?? "";
@@ -274,9 +278,18 @@ export function Launcher() {
       <header className="flex items-center justify-between">
         <PicoHero />
         <div className="flex flex-col items-end gap-1.5">
-          <Badge variant="secondary" className="font-mono text-[10px]">
-            {(process.env.NEXT_PUBLIC_X402_NETWORK?.trim() || "base-sepolia").replace("eip155:8453", "base").replace("eip155:84532", "base-sepolia")}
-          </Badge>
+          <Select value={selectedNetwork} onValueChange={(v) => setSelectedNetwork(v as SupportedNetwork)}>
+            <SelectTrigger className="h-7 w-[130px] text-[10px] font-mono">
+              <SelectValue placeholder="Network" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="base" className="text-[10px] font-mono">Base</SelectItem>
+              <SelectItem value="base-sepolia" className="text-[10px] font-mono">Base Sepolia</SelectItem>
+              <SelectItem value="unichain" className="text-[10px] font-mono">Unichain</SelectItem>
+              <SelectItem value="unichain-sepolia" className="text-[10px] font-mono">Unichain Sepolia</SelectItem>
+            </SelectContent>
+          </Select>
+
           {fid && (
             <Button
               size="sm"
@@ -325,10 +338,10 @@ export function Launcher() {
             <div className="pt-1 text-destructive">
               ⚠ Not enough USDC.{" "}
               {IS_MAINNET_CLIENT ? (
-                <span>Send USDC on Base mainnet to this address to use pico.</span>
+                <span>Send USDC on {config.name} to this address to use pico.</span>
               ) : (
                 <a
-                  href={`https://faucet.circle.com/?address=${walletAddress}`}
+                  href={selectedNetwork.includes("unichain") ? "https://faucet.uniswap.org" : `https://faucet.circle.com/?address=${walletAddress}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="underline"
@@ -343,13 +356,13 @@ export function Launcher() {
 
 
       <Tabs value={activeId} onValueChange={(v) => setActiveId(v as ToolId)}>
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-5">
           {TOOLS.map((t) => {
             const Icon = ICONS[t.id];
             return (
-              <TabsTrigger key={t.id} value={t.id} className="gap-1.5">
-                <Icon className="h-4 w-4" />
-                <span className="hidden sm:inline">{t.label}</span>
+              <TabsTrigger key={t.id} value={t.id} className="gap-1.5 px-2">
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="hidden md:inline truncate">{t.label}</span>
               </TabsTrigger>
             );
           })}

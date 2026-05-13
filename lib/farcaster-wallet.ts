@@ -19,7 +19,7 @@ function resolveNetwork(raw: string): SupportedNetwork {
   return "base-sepolia"; // default
 }
 
-const RESOLVED = resolveNetwork(RAW_NETWORK);
+const DEFAULT_RESOLVED = resolveNetwork(RAW_NETWORK);
 
 const CHAIN_MAP = {
   "base": { viemChain: base, chainIdHex: "0x2105" },           // 8453
@@ -27,8 +27,6 @@ const CHAIN_MAP = {
   "unichain": { viemChain: unichain, chainIdHex: "0x82" },     // 130
   "unichain-sepolia": { viemChain: unichainSepolia, chainIdHex: "0x515" }, // 1301
 } as const;
-
-const { viemChain: chain, chainIdHex: CHAIN_ID_HEX } = CHAIN_MAP[RESOLVED];
 
 type FetchWithPay = ReturnType<typeof wrapFetchWithPayment>;
 
@@ -40,9 +38,12 @@ export type ConnectedWallet = {
 
 // Don't cache — always reconnect so network switches are picked up.
 let cached: ConnectedWallet | null = null;
+let cachedNetwork: SupportedNetwork | null = null;
 
-export async function getConnectedWallet(): Promise<ConnectedWallet> {
-  if (cached) return cached;
+export async function getConnectedWallet(requestedNetwork?: SupportedNetwork): Promise<ConnectedWallet> {
+  const network = requestedNetwork || DEFAULT_RESOLVED;
+  
+  if (cached && cachedNetwork === network) return cached;
 
   const provider = await sdk.wallet.getEthereumProvider();
   if (!provider) {
@@ -50,6 +51,8 @@ export async function getConnectedWallet(): Promise<ConnectedWallet> {
       "No Ethereum wallet available. Open this Mini App inside a Farcaster client.",
     );
   }
+
+  const { viemChain: chain, chainIdHex: CHAIN_ID_HEX } = CHAIN_MAP[network];
 
   // Ensure the wallet is on the correct chain before requesting accounts.
   try {
@@ -117,5 +120,6 @@ export async function getConnectedWallet(): Promise<ConnectedWallet> {
 
   const next: ConnectedWallet = { address, walletClient, fetchWithPay };
   cached = next;
+  cachedNetwork = network;
   return next;
 }
