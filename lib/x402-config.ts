@@ -55,7 +55,7 @@ const facilitatorClient = IS_MAINNET
   ? new HTTPFacilitatorClient(cdpFacilitator)
   : new HTTPFacilitatorClient({ url: "https://www.x402.org/facilitator" });
 
-console.log(`[pico] Network: ${network}, IS_MAINNET: ${IS_MAINNET}, IS_UNICHAIN: ${IS_UNICHAIN}`);
+console.log(`[pico] Networks: ${NETWORK.join(", ")}, IS_MAINNET: ${IS_MAINNET}, IS_UNICHAIN: ${IS_UNICHAIN}`);
 console.log(`[pico] Facilitator: ${IS_MAINNET ? "CDP (api.cdp.coinbase.com)" : "Public (www.x402.org/facilitator)"}`);
 
 /**

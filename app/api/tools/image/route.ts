@@ -76,7 +76,7 @@ export const POST = withX402(
     accepts: {
       scheme: "exact",
       price: "$0.10",
-      network: NETWORK,
+      network: NETWORK as any,
       payTo: OPERATOR_ADDRESS,
     },
     description: "Generate an image from a prompt",

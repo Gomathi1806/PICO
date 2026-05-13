@@ -9,7 +9,7 @@ import { base, baseSepolia, unichain, unichainSepolia } from "viem/chains";
 
 const RAW_NETWORK = (process.env.NEXT_PUBLIC_X402_NETWORK ?? "base-sepolia").trim();
 
-type SupportedNetwork = "base" | "base-sepolia" | "unichain" | "unichain-sepolia";
+export type SupportedNetwork = "base" | "base-sepolia" | "unichain" | "unichain-sepolia";
 
 function resolveNetwork(raw: string): SupportedNetwork {
   const lower = raw.toLowerCase();

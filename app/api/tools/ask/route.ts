@@ -56,7 +56,7 @@ export const POST = withX402(
     accepts: {
       scheme: "exact",
       price: "$0.05",
-      network: NETWORK,
+      network: NETWORK as any,
       payTo: OPERATOR_ADDRESS,
     },
     description: "Ask a one-shot question, no subscription",

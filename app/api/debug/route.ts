@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json({
-    network: NETWORK,
+    network: NETWORK as any,
     isMainnet: IS_MAINNET,
     operator: OPERATOR_ADDRESS,
     cdp: {
