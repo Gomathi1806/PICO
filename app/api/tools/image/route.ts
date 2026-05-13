@@ -44,45 +44,34 @@ const handler = safeHandler(
     }
 
   // Use the 'flux' model — the highest quality open model available.
-  const encoded = encodeURIComponent(clampText(prompt));
-  const imageUrl = `https://image.pollinations.ai/prompt/${encoded}?width=1024&height=1024&model=flux&nologo=true&enhance=true`;
+    try {
+      const network = req.headers.get("X-X402-Network") || DEFAULT_NETWORK;
+      await ensureX402Ready(network);
+      
+      const body = await req.json();
+      const { prompt } = body as { prompt?: string };
 
-  try {
-    const res = await fetch(imageUrl);
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
+      if (!prompt) {
+        return NextResponse.json({ error: "Prompt is required." }, { status: 400 });
+      }
+
+      const seed = Math.floor(Math.random() * 1000000);
+      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?seed=${seed}&nologo=true`;
+
+      return NextResponse.json({ kind: "image", url, prompt });
+    } catch (err: any) {
+      console.error("[pico] Image Error:", err);
+      return NextResponse.json({ error: `Image generation failed: ${err.message}` }, { status: 500 });
     }
-
-    // Convert binary image to Base64 to embed it directly in the response
-    const buffer = await res.arrayBuffer();
-    const base64 = Buffer.from(buffer).toString("base64");
-    const dataUrl = `data:image/png;base64,${base64}`;
-
-    return NextResponse.json({ kind: "image", url: dataUrl, prompt });
-  } catch (err) {
-    const detail = err instanceof Error ? err.message : "Unknown error.";
-    console.error("[pico] Image fetch error:", err);
-    return NextResponse.json(
-      { error: "Image provider failed.", detail },
-      { status: 502 },
-    );
-    }
-  },
+  }
 );
 
-export const POST = withX402(
-  handler,
-  {
-    accepts: {
-      scheme: "exact",
-      price: "$0.10",
-      network: NETWORK as any,
-      payTo: OPERATOR_ADDRESS,
-    },
-    description: "Generate an image from a prompt",
+export const POST = withX402((req) => ({
+  accepts: {
+    scheme: "exact",
+    price: "$0.10",
+    network: req.headers.get("X-X402-Network") || DEFAULT_NETWORK,
+    payTo: OPERATOR_ADDRESS,
   },
-  x402Server,
-  undefined,
-  undefined,
-  true,
-);
+  description: "Generate an image from a prompt",
+}), x402Server, undefined, undefined, true);

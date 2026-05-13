@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { IS_MAINNET, NETWORK, OPERATOR_ADDRESS } from "@/lib/x402-config";
+import { DEFAULT_NETWORK, IS_MAINNET, OPERATOR_ADDRESS } from "@/lib/x402-config";
 
 export async function GET(req: NextRequest) {
   const id = process.env.CDP_API_KEY_ID || "missing";
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json({
-    network: NETWORK as any,
+    network: DEFAULT_NETWORK,
     isMainnet: IS_MAINNET,
     operator: OPERATOR_ADDRESS,
     cdp: {
