@@ -1,4 +1,4 @@
-export type ToolId = "image" | "scrape" | "ask" | "summarize-thread" | "swap-signal";
+export type ToolId = "image" | "scrape" | "ask" | "summarize-thread" | "swap-signal" | "safescore";
 
 export type ToolField = {
   name: string;
@@ -110,6 +110,23 @@ export const TOOLS: Tool[] = [
         placeholder: "Thinking of swapping 500 USDC → UNI on Uniswap V4",
         type: "textarea",
         required: false,
+      },
+    ],
+  },
+  {
+    id: "safescore",
+    label: "SafeScore",
+    tagline: "Rug-risk score for any DeFi protocol before you deposit",
+    price: "$0.05",
+    resultKind: "text",
+    endpoint: "/api/tools/safescore",
+    fields: [
+      {
+        name: "protocol",
+        label: "Protocol name",
+        placeholder: "Aave, Pendle, Aerodrome, GMX…",
+        type: "text",
+        required: true,
       },
     ],
   },
