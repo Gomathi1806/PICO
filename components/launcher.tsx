@@ -1,7 +1,7 @@
 "use client";
 
 import { sdk } from "@farcaster/miniapp-sdk";
-import { Image as ImageIcon, Link2, Loader2, MessageSquare, Wand2, Activity } from "lucide-react";
+import { Image as ImageIcon, Link2, Loader2, MessageSquare, Wand2, Activity, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPublicClient, formatUnits, http } from "viem";
 import { base, baseSepolia, unichain, unichainSepolia } from "viem/chains";
@@ -51,6 +51,7 @@ const ICONS: Record<ToolId, React.ComponentType<{ className?: string }>> = {
   ask: Wand2,
   "summarize-thread": MessageSquare,
   "swap-signal": Activity,
+  safescore: ShieldCheck,
 };
 
 type Result =
