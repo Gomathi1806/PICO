@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { safeHandler } from "@/lib/safe-handler";
 import { SAFETY_SUFFIX } from "@/lib/safety";
 import { createMultiNetworkHandler } from "@/lib/x402-config";
+import { scoreProtocolsInText, formatSafeScoreLine } from "@/lib/safescore";
 
 const handler = safeHandler(
   "summarize-thread",
@@ -44,9 +45,36 @@ const handler = safeHandler(
     });
 
     if (!res.ok) throw new Error(`AI provider failed: ${res.status}`);
-    const text = (await res.text()).trim();
+    let text = (await res.text()).trim();
 
-    return NextResponse.json({ kind: "text", text, title: "Thread Summary", sourceUrl: castUrl });
+    // Auto-enrich: if the thread mentions DeFi protocols, append their
+    // SafeScores. Free distribution for the safety layer — anyone reading
+    // a DeFi thread summary also sees the rug-risk of what's discussed.
+    // Failures here never block the summary itself.
+    let safescores: Array<{ protocol: string; score: number; rating: string }> = [];
+    try {
+      const scored = await scoreProtocolsInText(transcript, 2);
+      if (scored.length > 0) {
+        text +=
+          "\n\n— SafeScore check —\n" +
+          scored.map((s) => formatSafeScoreLine(s)).join("\n");
+        safescores = scored.map((s) => ({
+          protocol: s.protocol,
+          score: s.safeScore,
+          rating: s.rating,
+        }));
+      }
+    } catch {
+      // ignore — enrichment is best-effort
+    }
+
+    return NextResponse.json({
+      kind: "text",
+      text,
+      title: "Thread Summary",
+      sourceUrl: castUrl,
+      safescores,
+    });
   }
 );
 
