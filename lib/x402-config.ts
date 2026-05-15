@@ -1,18 +1,9 @@
-import { facilitator as cdpFacilitator } from "@coinbase/x402";
+import "./env-init";
+import { createFacilitatorConfig } from "@coinbase/x402";
 import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { withX402 } from "@x402/next";
 import { NextRequest, NextResponse } from "next/server";
-
-// Clean up env vars immediately to handle any leading/trailing whitespace or escaped literal newlines
-const keyId = process.env.CDP_API_KEY_ID || process.env.cdp_api_key_id;
-if (keyId) {
-  process.env.CDP_API_KEY_ID = keyId.trim();
-}
-const keySecret = process.env.CDP_API_KEY_SECRET || process.env.cdp_api_key_secret;
-if (keySecret) {
-  process.env.CDP_API_KEY_SECRET = keySecret.trim().replace(/\\n/g, "\n");
-}
 
 const NETWORK_ALIAS: Record<string, "eip155:8453" | "eip155:84532" | "eip155:130" | "eip155:1301"> = {
   // Base
@@ -35,7 +26,7 @@ export const OPERATOR_ADDRESS = (process.env.OPERATOR_WALLET_ADDRESS?.trim() ||
 
 // Provide an array of facilitator clients so that both CDP and x402.org networks can be supported and queried
 const facilitatorClients = [
-  new HTTPFacilitatorClient(cdpFacilitator),
+  new HTTPFacilitatorClient(createFacilitatorConfig(process.env.CDP_API_KEY_ID, process.env.CDP_API_KEY_SECRET)),
   new HTTPFacilitatorClient({ url: "https://www.x402.org/facilitator" })
 ];
 
@@ -100,7 +91,11 @@ export function createMultiNetworkHandler<T = unknown>(
       }
 
       const supportedKind = x402Server.getSupportedKind(2, targetNetwork, "exact");
+      console.log(`[pico] x402 getSupportedKind for ${targetNetwork}:`, supportedKind);
+      
       if (!supportedKind) {
+        // Try to re-initialize or check status
+        console.error(`[pico] Facilitator not ready for ${targetNetwork}. x402Server keys:`, Object.keys(x402Server));
         return NextResponse.json({ 
           error: `Facilitator initialization failed for ${targetNetwork}. Check CDP credentials and network connectivity.` 
         }, { status: 500 });

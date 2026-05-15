@@ -43,7 +43,7 @@ async function generateJwt({ apiKeyId, apiKeySecret, requestMethod, requestHost,
   return `${signatureInput}.${signature}`;
 }
 
-const id = "organizations/3903a67b-15dc-4481-92ad-3ec9a1064372/apiKeys/f8e5f564-38a2-4da8-a897-8e31644c1f29";
+const id = "f8e5f564-38a2-4da8-a897-8e31644c1f29";
 const secret = `-----BEGIN EC PRIVATE KEY-----
 MHcCAQEEIG3XWCG7y+KOMtcG0dGgNgTIYDY2W75R8uO/N+Jb3FoOoAoGCCqGSM49
 AwEHoUQDQgAE7hGFDnFTn9RsaUq3xu24PEQ3Yb2wO+eJ8lUr8Mof+XPEwNO+/Xr3
