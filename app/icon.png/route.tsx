@@ -19,8 +19,8 @@ export async function GET() {
         <div
           style={{
             display: "flex",
-            width: 420,
-            height: 420,
+            width: 840,
+            height: 840,
             borderRadius: "50%",
             background:
               "radial-gradient(circle at 35% 30%, #fef9c3 0%, #f59e0b 28%, #a855f7 65%, #1e1b4b 100%)",
@@ -28,6 +28,7 @@ export async function GET() {
         />
       </div>
     ),
-    { width: 512, height: 512 },
+    // 1024×1024 — square (1:1), the size Base App / base.dev expects.
+    { width: 1024, height: 1024 },
   );
 }
