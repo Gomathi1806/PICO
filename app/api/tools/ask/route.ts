@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { safeHandler } from "@/lib/safe-handler";
-import { MAX_PROMPT_LENGTH, SAFETY_SUFFIX, clampText } from "@/lib/safety";
+import { MAX_PROMPT_LENGTH, clampText } from "@/lib/safety";
 import { createMultiNetworkHandler } from "@/lib/x402-config";
+import { chatCompletion } from "@/lib/ai-provider";
+
+const SAFETY_SUFFIX = " Never generate harmful, illegal, or explicit content.";
 
 const handler = safeHandler(
   "ask",
@@ -16,20 +19,12 @@ const handler = safeHandler(
 
     const system = "You answer one question for a Farcaster user. Be direct and under 60 words." + SAFETY_SUFFIX;
 
-    const res = await fetch("https://text.pollinations.ai/", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: clampText(question) },
-        ],
-        model: "openai",
-      }),
+    const text = await chatCompletion({
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: clampText(question) },
+      ],
     });
-
-    if (!res.ok) throw new Error(`AI provider failed: ${res.status}`);
-    const text = (await res.text()).trim();
 
     return NextResponse.json({ kind: "text", text, question });
   }

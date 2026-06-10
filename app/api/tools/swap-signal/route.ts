@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { safeHandler } from "@/lib/safe-handler";
+import { chatCompletion } from "@/lib/ai-provider";
 import { MAX_PROMPT_LENGTH, SAFETY_SUFFIX, clampText } from "@/lib/safety";
 import { createMultiNetworkHandler, DEFAULT_NETWORK } from "@/lib/x402-config";
 
@@ -176,20 +177,12 @@ const handler = safeHandler(
         : "User intent: (none provided)",
     ].join("\n");
 
-    const res = await fetch("https://text.pollinations.ai/", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: userPrompt },
-        ],
-        model: "openai",
-      }),
+    const text = await chatCompletion({
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: userPrompt },
+      ],
     });
-
-    if (!res.ok) throw new Error(`AI provider failed: ${res.status}`);
-    const text = (await res.text()).trim();
 
     const chainSlug = network.includes("8453")
       ? "base"

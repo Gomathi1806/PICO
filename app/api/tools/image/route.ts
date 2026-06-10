@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { safeHandler } from "@/lib/safe-handler";
 import { MAX_PROMPT_LENGTH, isImagePromptBlocked } from "@/lib/safety";
 import { createMultiNetworkHandler } from "@/lib/x402-config";
+import { generateImage } from "@/lib/ai-provider";
 
 const handler = safeHandler(
   "image",
@@ -19,8 +20,7 @@ const handler = safeHandler(
       return NextResponse.json({ error: "Prompt contains blocked terms." }, { status: 400 });
     }
 
-    const seed = Math.floor(Math.random() * 1000000);
-    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?seed=${seed}&nologo=true&model=flux`;
+    const url = await generateImage({ prompt });
 
     return NextResponse.json({ kind: "image", url, prompt });
   }

@@ -3,6 +3,7 @@ import { safeHandler } from "@/lib/safe-handler";
 import { SAFETY_SUFFIX } from "@/lib/safety";
 import { createMultiNetworkHandler } from "@/lib/x402-config";
 import { scoreProtocolsInText, formatSafeScoreLine } from "@/lib/safescore";
+import { chatCompletion } from "@/lib/ai-provider";
 
 const handler = safeHandler(
   "summarize-thread",
@@ -32,25 +33,16 @@ const handler = safeHandler(
       (cast.direct_replies || []).map((r: any) => `- @${r.author?.username}: ${r.text}`).join("\n");
 
     const system = "Summarize the Farcaster thread in 3 bullets." + SAFETY_SUFFIX;
-    const res = await fetch("https://text.pollinations.ai/", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: transcript.slice(0, 5000) },
-        ],
-        model: "openai",
-      }),
+
+    let text = await chatCompletion({
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: transcript.slice(0, 5000) },
+      ],
     });
 
-    if (!res.ok) throw new Error(`AI provider failed: ${res.status}`);
-    let text = (await res.text()).trim();
-
     // Auto-enrich: if the thread mentions DeFi protocols, append their
-    // SafeScores. Free distribution for the safety layer — anyone reading
-    // a DeFi thread summary also sees the rug-risk of what's discussed.
-    // Failures here never block the summary itself.
+    // SafeScores. Failures here never block the summary itself.
     let safescores: Array<{ protocol: string; score: number; rating: string }> = [];
     try {
       const scored = await scoreProtocolsInText(transcript, 2);

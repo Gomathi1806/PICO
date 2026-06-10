@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { safeHandler } from "@/lib/safe-handler";
 import { SAFETY_SUFFIX } from "@/lib/safety";
 import { createMultiNetworkHandler } from "@/lib/x402-config";
+import { chatCompletion } from "@/lib/ai-provider";
 
 const handler = safeHandler(
   "scrape",
@@ -29,20 +30,13 @@ const handler = safeHandler(
     const title = scraped.data?.metadata?.title ?? url;
 
     const system = "Summarize the web page in 3 tight bullets." + SAFETY_SUFFIX;
-    const res = await fetch("https://text.pollinations.ai/", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: `Title: ${title}\n\nContent:\n${markdown.slice(0, 10000)}` },
-        ],
-        model: "openai",
-      }),
-    });
 
-    if (!res.ok) throw new Error(`AI provider failed: ${res.status}`);
-    const text = (await res.text()).trim();
+    const text = await chatCompletion({
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: `Title: ${title}\n\nContent:\n${markdown.slice(0, 10000)}` },
+      ],
+    });
 
     return NextResponse.json({ kind: "text", text, title, sourceUrl: url });
   }
