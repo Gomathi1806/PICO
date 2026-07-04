@@ -147,48 +147,69 @@ export async function generateImage(opts: ImageOptions): Promise<string> {
   const seed = Math.floor(Math.random() * 1000000);
 
   // ── Attempt 1: Pollinations (free, returns a direct image URL) ──
-  const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?seed=${seed}&nologo=true&model=flux`;
+  // No `model` param: flux is auth-only now, and unauthenticated flux
+  // requests return 200 with an EMPTY body (broken <img> on the client).
+  const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?seed=${seed}&nologo=true`;
   try {
-    const res = await fetch(pollinationsUrl, { method: "HEAD" });
-    if (res.ok || res.status === 200 || res.status === 302) {
-      return pollinationsUrl;
+    // Full GET, not HEAD: headers say `200 image/jpeg` even when the body
+    // is empty, so only the byte count proves the image really generated.
+    // This also warms Pollinations' CDN cache (immutable), so the client
+    // <img> load is instant.
+    const res = await fetch(pollinationsUrl, {
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (res.ok) {
+      const contentType = res.headers.get("content-type") ?? "";
+      const bytes = await res.arrayBuffer();
+      if (contentType.startsWith("image/") && bytes.byteLength > 0) {
+        return pollinationsUrl;
+      }
+      console.warn(
+        `[ai] Pollinations image returned ${res.status} but body was ${bytes.byteLength} bytes (${contentType}), trying Fal.ai…`
+      );
+    } else {
+      console.warn(`[ai] Pollinations image returned ${res.status}, trying Fal.ai…`);
     }
-    console.warn(`[ai] Pollinations image returned ${res.status}, trying Fal.ai…`);
   } catch (e) {
     console.warn("[ai] Pollinations image error, trying Fal.ai…", e);
   }
 
   // ── Attempt 2: Fal.ai ──
   const falKey = process.env.FAL_KEY;
-  if (!falKey) {
-    return pollinationsUrl;
-  }
+  if (falKey) {
+    try {
+      // fal.run (sync) — queue.fal.run only returns {request_id, status_url}
+      // and would need polling; the sync endpoint returns images directly.
+      const falRes = await fetch("https://fal.run/fal-ai/flux/dev", {
+        method: "POST",
+        headers: {
+          Authorization: `Key ${falKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          prompt,
+          image_size: "landscape_4_3",
+          num_inference_steps: 28,
+          num_images: 1,
+        }),
+      });
 
-  try {
-    const falRes = await fetch("https://queue.fal.run/fal-ai/flux/dev", {
-      method: "POST",
-      headers: {
-        Authorization: `Key ${falKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        prompt,
-        image_size: "landscape_4_3",
-        num_inference_steps: 28,
-        num_images: 1,
-      }),
-    });
-
-    if (falRes.ok) {
-      const falData = (await falRes.json()) as { images?: { url?: string }[] };
-      const imageUrl = falData.images?.[0]?.url;
-      if (imageUrl) return imageUrl;
+      if (falRes.ok) {
+        const falData = (await falRes.json()) as { images?: { url?: string }[] };
+        const imageUrl = falData.images?.[0]?.url;
+        if (imageUrl) return imageUrl;
+      }
+      console.warn(`[ai] Fal.ai failed (${falRes.status}).`);
+    } catch (e) {
+      console.warn("[ai] Fal.ai error:", e);
     }
-    console.warn(`[ai] Fal.ai failed (${falRes.status}), returning Pollinations URL.`);
-  } catch (e) {
-    console.warn("[ai] Fal.ai error:", e);
   }
 
-  // Last resort
-  return pollinationsUrl;
+  // Both providers failed. Don't return the Pollinations URL here — we
+  // already verified it serves no image bytes, so the client would just
+  // render a broken <img> after the user paid. Surface a real error instead.
+  throw new Error(
+    `Image generation failed. Pollinations returned no image, ` +
+    `Fal.ai ${falKey ? "returned an error" : "key not set"}.`
+  );
 }

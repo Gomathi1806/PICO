@@ -22,7 +22,16 @@ const handler = safeHandler(
       body: JSON.stringify({ url, formats: ["markdown"] }),
     });
 
-    if (!scrape.ok) throw new Error(`Scraper failed: ${scrape.status}`);
+    if (!scrape.ok) {
+      const errBody = await scrape.text().catch(() => "");
+      let detail = "";
+      try {
+        detail = (JSON.parse(errBody) as { error?: string }).error ?? "";
+      } catch {
+        detail = errBody.slice(0, 200);
+      }
+      throw new Error(`Scraper failed: ${scrape.status}${detail ? ` — ${detail}` : ""}`);
+    }
     const scraped = await scrape.json();
     if (!scraped.success) throw new Error("Scraper failed to process page.");
 
