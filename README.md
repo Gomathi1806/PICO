@@ -1,3 +1,5 @@
+[![Listed on x402-list](https://x402-list.com/badge/pico.svg)](https://x402-list.com/services/pico?utm_source=badge&utm_medium=referral&utm_campaign=embed)
+
 # pico — pennies of AI, settled inline
 
 A Farcaster Mini App that runs AI tools and charges a few cents of USDC per

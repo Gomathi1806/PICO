@@ -389,6 +389,23 @@ export function Launcher() {
       {!running && result && (
         <ResultView result={result} onCast={castResult} />
       )}
+
+      {/* x402-list badge */}
+      <div className="flex justify-center pt-2 pb-4">
+        <a
+          href="https://x402-list.com/services/pico?utm_source=badge&utm_medium=referral&utm_campaign=embed"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="https://x402-list.com/badge/pico.svg"
+            alt="Listed on x402-list"
+            height={28}
+            className="h-7"
+          />
+        </a>
+      </div>
     </div>
   );
 }
